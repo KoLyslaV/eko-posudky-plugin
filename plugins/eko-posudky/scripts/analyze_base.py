@@ -424,6 +424,9 @@ def load_ndop(files, gaps):
             if d and (a["last"] is None or d > a["last"]):
                 a["last"], a["lasts"] = d, f"{d[2]}. {d[1]}. {d[0]}"
     out = dict(summary)
+    for latin_, a in agg.items():          # a summary row keeps its categories and count, but the last date is recomputed from the records
+        if latin_ in out and a["lasts"]:
+            out[latin_] = {**out[latin_], "posledni": a["lasts"]}
     for latin_, a in agg.items():
         if latin_ in out:
             continue

@@ -66,6 +66,14 @@ def logged_in(page):
     return 'Nepřihlášený' not in page.inner_text('body')
 
 
+def sso_refresh(page):
+    """Přihlašovací stránka ISOP s platným přihlášením (cookie login.nature.cz) uživatele rovnou přesměruje zpět do portálu
+    a vydá novou relaci portálu; bez toho by uložená relace portálu mohla být na serveru už neplatná."""
+    _goto(page, LOGIN_URL)
+    page.wait_for_timeout(6000)
+    return 'login.nature.cz' not in page.url and logged_in(page)
+
+
 def accept_license(page):
     _goto(page, 'https://portal23.nature.cz/nd/find.php')
     if page.locator('#searchButton').count():           # licenční ujednání
@@ -141,10 +149,34 @@ def query(page, ku_list, od, checks=()):
     return total, rows
 
 
+def _date(txt):
+    """Datum nálezu z NDOP („d.m.rrrr“, někdy s časem) jako datum; text bez celého data je nejstarší."""
+    m = re.match(r'\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})', txt or '')
+    return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else dt.date.min
+
+
+def _last(nalezy):
+    """Poslední nález podle data (ne podle textu: „4.3.2017“ je v textovém pořadí větší než „22.3.2025“)."""
+    return max(nalezy, key=lambda n: _date(n['od']))
+
+
 def parse(td):
     latin, _, cesky = td[4].partition('|')
     return {'id': td[1], 'latin': latin.strip(), 'cesky': cesky.strip(), 'lokalizace': td[5], 'od': td[6],
             'do': td[7], 'autor': td[8]}
+
+
+def headless_ua(ctx):
+    """Bezokenní prohlížeč se jinak hlásí jako „HeadlessChrome“; portál ho pak může brát jinak než okno."""
+    try:
+        pg = ctx.pages[0] if ctx.pages else ctx.new_page()
+        ua = pg.evaluate('navigator.userAgent')
+        if 'Headless' in ua:
+            ctx.set_extra_http_headers({'User-Agent': ua.replace('HeadlessChrome', 'Chrome')})
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def restore_session(ctx, path):
@@ -154,8 +186,10 @@ def restore_session(ctx, path):
             cookies = json.load(f).get('cookies', [])
         if cookies:
             ctx.add_cookies(cookies)
-    except (OSError, ValueError):
-        pass
+        return len(cookies)
+    except (OSError, ValueError) as e:
+        print('NDOP: uložené přihlášení nelze načíst (%s)' % type(e).__name__)
+        return 0
 
 
 def save_session(ctx, path):
@@ -209,14 +243,22 @@ def main():
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         _routes(page)
         state = a.profile.rstrip('/\\') + '-session.json'
-        restore_session(ctx, state)
+        if headless_ua(ctx):
+            pass
+        n = restore_session(ctx, state)
+        print('NDOP: obnoveno cookies z předchozího přihlášení: %d' % n, flush=True)
         try:
             if a.login:
                 login_interactive(page)
-            elif not logged_in(page):
+            elif not logged_in(page) and not sso_refresh(page):
                 if user and pwd:
                     login_with_password(page, user, pwd)
                 else:
+                    try:                                    # jen názvy domén a počty, nikdy hodnoty cookies
+                        from collections import Counter
+                        print('NDOP: diagnostika – adresa %s, cookies podle domén: %s' % (page.url.split('?')[0], dict(Counter(c['domain'] for c in ctx.cookies()))))
+                    except Exception:
+                        pass
                     ctx.close()
                     print('NDOP: nejsem přihlášena do ISOP. Spusťte jednou `eko.py ndop <případ> --login` a přihlaste se v okně, '
                           'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.')
@@ -258,14 +300,14 @@ def main():
         for lat, v in sorted(vyz.items()):
             w.writerow([lat, v['cesky'], ','.join(sorted(v['kat'])), len(v['nalezy']),
                         '; '.join(sorted({n['lokalizace'] for n in v['nalezy']}))[:300],
-                        max(n['od'] for n in v['nalezy']), '; '.join(sorted({n['autor'] for n in v['nalezy']}))])
+                        _last(v['nalezy'])['od'].split()[0], '; '.join(sorted({n['autor'] for n in v['nalezy']}))])
     dnes = dt.date.today().strftime('%-d. %-m. %Y')
     with open(os.path.join(a.out, 'ndop.md'), 'w', encoding='utf-8') as f:
         f.write(f'# NDOP – {", ".join(a.ku)}, {a.od}–{dt.date.today().year} (dotaz {dnes})\n\n')
         f.write(f'Pozitivních nálezů: {total}. Kategorie: vyhl. č. 395/1992 Sb. (KO/SO/O), Červený seznam (CR/EN/VU/NT).\n\n')
         f.write('| Druh | Kategorie | Nálezů | Lokalizace (NDOP) | Poslední nález, autor |\n|-|-|-|-|-|\n')
         for lat, v in sorted(vyz.items(), key=lambda x: (min('KSO'.find(k[0]) if k in ('KO', 'SO', 'O') else 9 for k in x[1]['kat']), x[0])):
-            last = max(v['nalezy'], key=lambda n: dt.datetime.strptime(n['od'].split()[0], '%d.%m.%Y') if re.match(r'\d+\.\d+\.\d{4}', n['od']) else dt.datetime.min)
+            last = _last(v['nalezy'])
             lok = '; '.join(sorted({n['lokalizace'] for n in v['nalezy']}))
             f.write(f"| {v['cesky']} (*{lat}*) | {', '.join(sorted(v['kat']))} | {len(v['nalezy'])} | {lok[:160]} | {last['od']}, {last['autor']} |\n")
         nep = sorted({r['latin'] + ' – ' + r['cesky'] for r in krec.values() if kat.get(r['latin'], set()) & {'BL', 'GL', 'WL'}})
