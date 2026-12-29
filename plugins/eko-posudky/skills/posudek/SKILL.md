@@ -1,6 +1,7 @@
 ---
 name: posudek
-description: Vytvoří kompletní posudek dopadu stavebního záměru na přírodu a krajinu z podkladů biologa – biologické posouzení (A–D), hodnocení vlivu na krajinný ráz (§ 12 ZOPK), hodnocení podle § 67 zákona 114/1992 Sb., posudek ptáků a netopýrů – od sběru geodat přes analýzu a napsání odborných kapitol po DOCX a kontrolu. Použij při zadání typu "udělej posudek", "biologické posouzení", "krajinný ráz", "§ 67", "NDOP", "AOPK výzva", "ATI Fusion".
+description: Z podkladů biologa vytvoří koncept posudku ve Wordu (DOCX) – biologické posouzení (A–D), vliv na krajinný ráz (§ 12 ZOPK), hodnocení podle § 67, případně ptáci a netopýři. Stáhne veřejná geodata, změří vzdálenosti, napíše odborné kapitoly a zkontroluje výsledek. Koncept k revizi autorizovanou osobou.
+when_to_use: Použij při zadání typu "udělej posudek", "biologické posouzení", "krajinný ráz", "§ 67", "NDOP", "AOPK výzva", "posudek ptáků a netopýrů", "ATI Fusion export".
 argument-hint: "[cesta k případu | popis záměru a parcely]"
 allowed-tools: Bash(python3 *) Bash(python *) Bash(nohup python3 *) Bash(pdftotext *) Bash(pdftoppm *) Read Write Edit Glob Grep WebSearch WebFetch
 ---

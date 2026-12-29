@@ -1,22 +1,41 @@
 # eko-posudky – plugin pro Claude Code
 
-Z podkladů biologa (projektová dokumentace, výzva orgánu ochrany přírody, fotografie, terénní poznámky, NDOP,
-případně exporty ATI Fusion) vytvoří **kompletní pracovní verzi posudku**: biologické posouzení (A–D), hodnocení vlivu
-na krajinný ráz (§ 12 ZOPK) nebo hodnocení podle § 67. Postup: sběr veřejných geodat → analýza → napsání odborných
-kapitol → DOCX/PDF → kontrola. Výsledek je koncept k revizi autorizovanou osobou, nikoli hotový posudek.
+**Z podkladů biologa udělá kompletní koncept posudku ve Wordu.** Vy dodáte materiály k jednomu případu, plugin stáhne
+veřejná geodata, změří vzdálenosti od záměru, napíše odborné kapitoly, sestaví DOCX (a PDF) a zkontroluje čísla
+i strukturu. Výsledek je **koncept k revizi autorizovanou osobou**, nikoli hotový posudek: co plugin nedokázal zjistit,
+je v textu označeno `[OVĚŘIT: …]` a vypsáno v samostatném seznamu.
+
+## Jaké dokumenty vznikají
+
+| Dokument | Stav ověření |
+|---|---|
+| Biologické posouzení (A–D: záměr, přírodní poměry, zjištěné druhy a biotopy, vlivy, opatření, závěr) | ověřeno na celém případu |
+| Hodnocení vlivu na krajinný ráz (§ 12 ZOPK, metoda Vorel a kol. 2004, stupnice 1–6) | ověřeno na celém případu |
+| Hodnocení podle § 67 zákona č. 114/1992 Sb. (11 kapitol) | zatím neověřeno na celém případu |
+| Posudek ptáků a netopýrů | zatím neověřeno na celém případu |
+
+Z jednoho případu může vzniknout více dokumentů najednou (například biologické posouzení a krajinný ráz).
+
+## Co plugin potřebuje od vás
+
+- **Povinně:** popis záměru (projektová dokumentace nebo výkres) a parcely (katastrální území a čísla parcel).
+- **Pokud existují:** výzva orgánu ochrany přírody, fotografie z terénu, terénní poznámky (data návštěv, nálezy druhů),
+  export z NDOP, půdorys nebo obrys stavby, dřívější verze posudku, export z jiného nástroje (například ATI Fusion).
+- **Údaje o zpracovateli** (jméno, kvalifikace, kontakt): plugin se zeptá jednou a uloží je na vašem počítači.
+
+Čím víc terénních dat, tím konkrétnější závěry. Co chybí, plugin nedomýšlí, ale zapíše do seznamu k ověření.
 
 ## Instalace (Claude Code Desktop i terminál)
 
-1. Počítač potřebuje **Python 3.10+** a doporučeně **LibreOffice** (PDF a čísla stran v obsahu).
-   Na Windows nainstalujte Python z python.org (zaškrtněte „Add to PATH“).
+1. Počítač potřebuje **Python 3.10+** (na Windows z python.org, zaškrtněte „Add to PATH“) a doporučeně
+   **LibreOffice** (kvůli PDF a číslům stran v obsahu; bez něj vznikne jen DOCX). Připojení k internetu je nutné.
 2. V Claude Code zadejte:
 
        /plugin marketplace add kolyslav/eko-posudky-plugin
-       /plugin install eko-posudky@eko-posudky
+       /plugin install eko-posudky --marketplace kolyslav/eko-posudky-plugin
 
-   (repozitář je soukromý: musíte být přihlášeni v GitHubu účtem s přístupem.)
 3. Restartujte relaci. Při prvním použití plugin sám vytvoří vlastní prostředí Pythonu v `~/.eko-posudky`
-   (několik minut, jednorázově).
+   (několik minut, jednorázově, potřeba je stáhnout knihovny z internetu).
 4. Ověření: napište Claudovi „Spusť kontrolu prostředí pro posudky“ (příkaz `eko.py doctor`).
 
 Aktualizace: `/plugin marketplace update eko-posudky` a `/plugin update eko-posudky@eko-posudky`.
@@ -31,7 +50,7 @@ data `work/`, kapitoly `content/`, výstup `out/`).
 Výstup: `out/<dokument>.docx` (+ `.pdf`) a `out/review-notes-<dokument>.md` – seznam bodů `[OVĚŘIT]`, rozporů mezi
 zdroji a chybějících podkladů, které musí vyřešit biolog.
 
-## Co plugin nedělá
+## Omezení – co plugin nedělá
 
 - Neprovádí terénní šetření; hodnotí jen to, co biolog zaznamenal. Jedna podzimní návštěva = chybějící jarní a letní
   sezóna je v posudku výslovně uvedena a vede k opatření (kontrolní průzkum).
@@ -45,3 +64,10 @@ zdroji a chybějících podkladů, které musí vyřešit biolog.
 - `scripts/eko.py` – jediný vstup pro všechny deterministické kroky (`doctor`, `profile`, `new-case`, `collect`,
   `proximity`, `analyze`, `build`, `check`)
 - `scripts/collect/` – sběr dat (AOPK, ČÚZK, ČHMÚ, GBIF), `analyze_base.py`, `build_docx.py`, `check.py`
+
+## Odkud plugin bere data
+
+Při sběru dat se plugin připojuje na veřejné servery: AOPK (`gis.nature.cz`), ČÚZK (`ags.cuzk.gov.cz`),
+ČHMÚ (`opendata.chmi.cz`), GBIF (`api.gbif.org`) a pokud je dostupná, geologická mapa ČGS (`mapy.geology.cz`).
+Podklady k případu (dokumenty klienta, fotografie) se nikam neodesílají a zůstávají ve vaší složce; do těchto služeb
+jdou jen čísla parcel a souřadnice záměru. Při psaní kapitol je zpracovává Claude jako při každé práci s vašimi soubory.
