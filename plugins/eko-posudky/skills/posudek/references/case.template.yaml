@@ -42,5 +42,6 @@ figures: {}                # any other figure: {key: {file: "photos/x.png", capt
 kr: {}                     # {height_m, viewpoints: [{id, label, ref: <feature id>, type}]}  (landscape-character documents)
 
 contradictions: []         # [{title, sources, used, why_used, cause, resolve, docs: [bp], not_in_text: ["rejected value"]}]  -> list of contradictions (out/rozpory.pdf); see case-yaml.md
+verify: []                 # [{title, match: ["substring of the mark"], why_unknown, where_to_find, in_plain, docs: [bp], not_in_plain: ["guessed value"]}]  -> list of points to verify (out/overeni.pdf); see case-yaml.md
 known_gaps: []             # strings: what is missing and who must supply it
 checks: {}                 # {distances: [{layer, rank, label}], must_contain: [{text}]}

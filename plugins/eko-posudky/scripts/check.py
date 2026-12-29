@@ -8,8 +8,10 @@ distances stated in the text equal the measured ones; verdict statements agree.
 Soft output: the list of [OVĚŘIT] points the biologist must resolve.
 
 Usage: check.py <case_dir> [doc_id]
-Checks the version with contradiction marks (<doc>-s-rozpory.docx), then the version without them (<doc>-bez-rozporu.docx:
-no marks left, otherwise the same text, none of the rejected values) and the list of contradictions (rozpory.docx).
+Checks the version with marks (<doc>-s-rozpory.docx), then the version without contradiction marks (<doc>-bez-rozporu.docx:
+no contradiction marks left, otherwise the same text, none of the rejected values), then the plain version (<doc>-cisty-text.docx:
+no marks at all, differs from the clean version only where the chapters carry a plain wording), the list of contradictions
+(rozpory.docx) and the list of points to verify (overeni.docx: every [OVĚŘIT] mark belongs to an entry of case.yaml → verify).
 """
 import json
 import re
@@ -22,6 +24,8 @@ from docx import Document
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
 import contradictions as cx  # noqa: E402
+import overeni as ov  # noqa: E402
+import versions as vs  # noqa: E402
 
 COMPETITOR = r"(?i)\bATI\W*FUSION\w*|\bFusion\w*|AQUA\W*TERRA\w*|aquaterra\w*|(?-i:\bATI\b)"
 INLINE_CONTRADICTIONS = True    # set to False to stop requiring an inline [OVĚŘIT: rozpor …] for every `contradictions` entry (invariant 2)
@@ -83,7 +87,7 @@ def main(case: Path, doc_id: str | None = None) -> int:
     if hit:
         fails.append(f"the document names the competitor tool ({len(hit)}x, e.g. '{hit[0]}'): remove it and re-establish the data from a primary source or mark [OVĚŘIT]")
     # 3. unresolved placeholders
-    for pat in (r"\{\{", r"\{fig:", r"\{tab:", r"\{#", r"\[DOPLNIT"):
+    for pat in (r"\{\{", r"\{fig:", r"\{tab:", r"\{#", r"\[DOPLNIT", r"\[\[", r"\]\]", r"==>"):
         if re.search(pat, text):
             fails.append(f"unresolved placeholder {pat}")
     # 4. measures: O1.. (biological assessment) or K1.. (landscape character); used must be defined (here or in a sister
@@ -176,6 +180,67 @@ def main(case: Path, doc_id: str | None = None) -> int:
                 fails.append(f"contradiction '{e['title']}' lacks {', '.join(cx.missing_fields(e))} (needed for the list of contradictions)")
         if items and not (case / "out" / "rozpory.docx").exists():
             fails.append("the list of contradictions is missing (out/rozpory.docx): run `build` or `eko.py rozpory <case>`")
+    # 5d. the plain version (invariant 2): no marks at all, the draft notice stays, the competitor tool is not named, and the text differs from
+    # the clean version only where a chapter gives its own plain wording ([[ marked ==> plain ]]) or an identification cell reads "neuvedeno"
+    plain_p = case / "out" / vs.variant_name(doc_id, "plain")
+    if not plain_p.exists():
+        fails.append(f"the plain version is missing ({plain_p.name}): run `build` (it writes all three versions)")
+    else:
+        pdoc = Document(str(plain_p))
+        ptext = "\n".join(p.text for p in pdoc.paragraphs) + "\n" + "\n".join(c.text for t in pdoc.tables for r in t.rows for c in r.cells)
+        left = re.findall(r"\[(?:OVĚŘIT|DOPLNIT)[^\]]*\]|\bOVĚŘIT\b|\[\[|\]\]|==>|\{\{|\}\}", ptext)
+        if left:
+            fails.append(f"{plain_p.name} still carries marks or markup ({len(left)}x, e.g. '{left[0][:60]}'): the plain version has none")
+        if DRAFT_MARKER not in re.sub(r"\s+", " ", ptext):
+            fails.append(f"{plain_p.name} lost the draft marker '{DRAFT_MARKER}'")
+        if re.findall(COMPETITOR, ptext):
+            fails.append(f"{plain_p.name} names the competitor tool")
+        clean_p2 = case / "out" / cx.variant_name(doc_id, "clean")
+        if clean_p2.exists():
+            def lines_nomarks(d):
+                got = [p.text for p in d.paragraphs] + [c.text for t in d.tables for r in t.rows for c in r.cells]
+                got = [re.sub(r"\s+", " ", vs.ANY_MARK.sub("", g)).strip() for g in got]
+                return [re.sub(r"[\s.…]*\d+$", "", g) for g in got if g]
+            import difflib
+            a, b = lines_nomarks(Document(str(clean_p2))), lines_nomarks(pdoc)
+            sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+            changed = [(a[i1:i2], b[j1:j2]) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal"]
+            n_changed = sum(max(len(x), len(y)) for x, y in changed)
+            try:
+                st = json.loads((case / "work" / f"versions-plain-{doc_id or 'posudek'}.json").read_text(encoding="utf-8"))
+            except OSError:
+                st = {"overrides": 0, "missing_cells": 0}
+            allowed = st["overrides"] + st["missing_cells"]
+            if n_changed > allowed:
+                x, y = next(((x, y) for x, y in changed if x != y), ([""], [""]))
+                fails.append(f"{plain_p.name} differs from the clean version in {n_changed} line(s) but the chapters have only {st['overrides']} plain wording(s) "
+                             f"[[ … ==> … ]] and {st['missing_cells']} missing identification cell(s), e.g. '{(x or [''])[0][:70]}' vs '{(y or [''])[0][:70]}': rebuild all versions")
+        flat_p = re.sub(r"\s+", " ", ptext)
+        for e in cx.items_with_rejected(cfg, doc_id):
+            for bad in e["not_in_text"]:
+                if re.search(r"(?<![\d,])" + re.escape(re.sub(r"\s+", " ", str(bad))), flat_p):
+                    fails.append(f"the plain version still contains '{bad}' (rejected value of '{e['title']}')")
+        for e in ov.entries(cfg):
+            for bad in (e.get("not_in_plain") or []) if ov.applies(e, doc_id) else []:
+                if re.search(r"(?<![\d,])" + re.escape(re.sub(r"\s+", " ", str(bad))), flat_p):
+                    fails.append(f"the plain version contains '{bad}', which must not stand there without verification ('{e['title']}')")
+    # 5e. points to verify: every [OVĚŘIT: reason] mark of this document belongs to an entry of case.yaml → verify (that is what the list
+    # of points to verify and the plain version rest on); every entry says why we do not know, where to find it and how the plain version reads
+    vitems = ov.entries(cfg)
+    unmatched, bare, vcount = ov.cover([text], vitems)
+    if bare:
+        fails.append(f"{len(bare)} bare [OVĚŘIT] mark(s) without a reason: write what is to be verified and by whom ([OVĚŘIT: reason; who])")
+    for u in unmatched:
+        fails.append(f"[OVĚŘIT: {u[:80]}] has no entry in case.yaml → verify (add one whose `match` occurs in the mark)")
+    for e in vitems:
+        if ov.missing_fields(e):
+            fails.append(f"verify entry '{e['title']}' lacks {', '.join(ov.missing_fields(e))}")
+    if (vcount or vitems) and not (case / "out" / "overeni.docx").exists():
+        fails.append("the list of points to verify is missing (out/overeni.docx): run `build` or `eko.py overeni <case>`")
+    _, _, all_count = ov.cover([t for _, _, t in ov.sources(case, cfg)], vitems)
+    for e in vitems:
+        if not all_count.get(e["title"]):
+            print(f"note: verify entry '{e['title']}' matches no [OVĚŘIT] mark in any document of the case (remove it or fix `match`)")
     # 6. every figure and table cross reference in the text resolved (build_docx raises otherwise); images present
     if not len(doc.inline_shapes):
         fails.append("document has no images (maps, photographs)")

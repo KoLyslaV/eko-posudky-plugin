@@ -1,7 +1,7 @@
 {
   "name": "eko-posudky",
   "displayName": "Ekologické posudky",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Z podkladů biologa (projektová dokumentace, výzva orgánu ochrany přírody, fotografie, terénní poznámky, export z NDOP) vytvoří kompletní pracovní verzi posudku ve Wordu: biologické posouzení (A–D), hodnocení vlivu na krajinný ráz (§ 12 ZOPK) nebo hodnocení podle § 67 zákona 114/1992 Sb. Sám stáhne veřejná geodata (AOPK, ČÚZK, ČHMÚ, GBIF), změří vzdálenosti od záměru, napíše odborné kapitoly, sestaví DOCX a PDF a zkontroluje čísla i strukturu a před předáním nechá kapitoly přečíst nezávislým kontrolorem. Spuštění: /eko-posudky:posudek. Potřebuje Python 3.10+ (LibreOffice je výhodou). Je to koncept k revizi autorizovanou osobou, ne hotový posudek; typy § 67 a ptáci a netopýři nejsou zatím ověřeny na celém případu.",
   "author": {
     "name": "kolyslav",

@@ -28,6 +28,8 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
 import contradictions  # noqa: E402
+import overeni  # noqa: E402
+import versions  # noqa: E402
 from docx import Document
 from docx.enum.section import WD_ORIENT  # noqa: F401
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -330,15 +332,19 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     # one case can hold several documents (case.yaml: documents.<id>); they share facts, tables and figures
     dcfg = {**cfg.get("document", {}), **(cfg.get("documents", {}).get(doc_id, {}) if doc_id else {})}
     content_dir = case / "content" / doc_id if doc_id else case / "content"
-    out_name = contradictions.variant_name(doc_id, variant)
+    out_name = versions.variant_name(doc_id, variant)
     facts = json.loads((case / "work" / "facts.json").read_text(encoding="utf-8"))
     snips = json.loads((case / "work" / "snippets.json").read_text(encoding="utf-8"))
     figs = json.loads((case / "work" / "figures.json").read_text(encoding="utf-8"))
     pages = pages or {}
     raw = "\n\n".join(render_template(p.read_text(encoding="utf-8"), facts, snips)
                       for p in sorted(content_dir.glob("*.md")))
-    if variant == "clean":      # the version without contradiction marks: same text, the value the author finds more probable stays
-        raw = contradictions.strip_marks(raw)
+    defects = versions.problems_in_source(raw)
+    if defects:
+        raise SystemExit("chapter markup [[ marked ==> plain ]]: " + "; ".join(dict.fromkeys(defects)))
+    n_over, n_cells = versions.count_overrides(raw), versions.count_cell_marks(raw)
+    raw = versions.apply_variant(raw, variant)      # marked: as written; clean: no contradiction marks; plain: no marks at all
+    n_need = [0]
     blocks = parse_blocks(raw)
 
     # numbering by order of appearance
@@ -371,7 +377,10 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
 
     def need(val, what):
         """Identification data the biologist did not supply print as a highlighted [OVĚŘIT], never as a blank."""
-        return val if str(val or "").strip() else f"[OVĚŘIT: doplnit {what}]"
+        if str(val or "").strip():
+            return val
+        n_need[0] += 1
+        return versions.MISSING if variant == "plain" else f"[OVĚŘIT: doplnit {what}]"
     add_header_footer(doc, dcfg["short"])
 
     # ---- title page
@@ -401,7 +410,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     para("", after=30)
     status = para(dcfg["status"], size=9, after=2)
     for r in status.runs:
-        r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+        if variant != "plain":      # the draft notice stays in every version; only the highlight (a mark for the biologist) goes
+            r.font.highlight_color = WD_COLOR_INDEX.YELLOW
     page_break(doc)
 
     # ---- identification
@@ -537,8 +547,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
                     cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     cp.add_run("Obrázek ")
                     fld_runs(cp, "SEQ Obrázek \\* ARABIC", str(fig_no[key]))
-                    cp.add_run(": " + joincap(f["caption"], f["source"]))
-                    captions_f.append(f"Obrázek {fig_no[key]}: {f['caption']}")
+                    cp.add_run(": " + versions.apply_variant(joincap(f["caption"], f["source"]), variant))
+                    captions_f.append(f"Obrázek {fig_no[key]}: {versions.apply_variant(f['caption'], variant)}")
             sp = doc.add_paragraph()
             sp.paragraph_format.space_after = Pt(2)
         elif kind == "f":
@@ -558,12 +568,12 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
             par.paragraph_format.space_after = Pt(2)
             par.add_run().add_picture(shrunk(path, case), width=width)
             n = fig_no[key]
-            ctext = b[2] or f["caption"]
+            ctext = versions.apply_variant(b[2] or f["caption"], variant)
             cp = doc.add_paragraph(style="Caption")
             cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
             cp.add_run("Obrázek ")
             fld_runs(cp, "SEQ Obrázek \\* ARABIC", str(n))
-            cp.add_run(": " + joincap(ctext, f["source"]))
+            cp.add_run(": " + versions.apply_variant(joincap(ctext, f["source"]), variant))
             captions_f.append(f"Obrázek {n}: {ctext}")
 
     # ---- lists of figures and tables
@@ -578,6 +588,9 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     meta = {"headings": [("front", "Seznam zkratek"), ("front", "Údaje o zpracovateli")] +
             [(lvl, t) for k, lvl, t in ((b[0], b[1], b[2]) for b in blocks if b[0] == "h")] + [("tail", "Seznam obrázků"), ("tail", "Seznam tabulek")],
             "captions": captions_f + captions_t}
+    meta["overrides"], meta["need"] = n_over, n_need[0]
+    (case / "work").mkdir(exist_ok=True)
+    (case / "work" / f"versions-{variant}-{doc_id or 'posudek'}.json").write_text(json.dumps({"overrides": n_over, "missing_cells": n_need[0] + n_cells}), encoding="utf-8")
     return out, meta
 
 
@@ -654,10 +667,11 @@ def build_variant(case: Path, doc_id: str | None, variant: str):
 
 
 def main(case: Path, doc_id: str | None = None):
-    """Both versions of the document (with and without contradiction marks) and the case-wide list of contradictions."""
-    for variant in ("marked", "clean"):
+    """The three versions of the document (invariant 2) and the two case-wide lists (contradictions, points to verify)."""
+    for variant in versions.VARIANTS:
         build_variant(case, doc_id, variant)
     contradictions.build_list(case)
+    overeni.build_list(case)
 
 
 if __name__ == "__main__":

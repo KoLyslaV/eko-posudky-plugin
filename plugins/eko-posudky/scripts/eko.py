@@ -14,9 +14,10 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py proximity <case_dir> [footprint.geojson] [radius_m]
   eko.py media <docx> <out_dir>                    extract photographs of an earlier document in order, with captions (media.json)
   eko.py analyze <case_dir>
-  eko.py build <case_dir> [doc_id]               both versions of the document (with / without contradiction marks) and the list of contradictions
+  eko.py build <case_dir> [doc_id]               the three versions of the document (with marks / without contradictions / plain text) and the two lists
   eko.py check <case_dir> [doc_id]
   eko.py rozpory <case_dir>                      the list of contradictions only (out/rozpory.docx/pdf)
+  eko.py overeni <case_dir>                      the list of points to verify only (out/overeni.docx/pdf)
 """
 import json
 import os
@@ -294,6 +295,8 @@ def main():
         return run_script("analyze_base.py", args[0])
     if cmd == "rozpory":        # eko.py rozpory <case_dir>: the list of contradictions only (build also writes it)
         return run_script("contradictions.py", *args)
+    if cmd == "overeni":        # eko.py overeni <case_dir>: the list of points to verify only (build also writes it)
+        return run_script("overeni.py", *args)
     if cmd in ("build", "check"):
         return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)
     print(f"unknown command {cmd}\n{__doc__}")

@@ -29,10 +29,12 @@ The invariants in `SKILL.md` decide what is allowed; this file says how that loo
 6. **Species claims.** Protection category (KO/SO/O of decree 395/1992 Sb., annex III) and Red-List category are verified in an opened source for every species the text rests on; otherwise `[OVĚŘIT]`. Herbarium and citizen-science
    records are indications and are named as such. A species enters the finding lists (`flora`, `fauna`) only from the biologist's notes or an export, never from your reading of a photograph.
 7. **Verdicts and ratings** are proposals for the authorised person; the methodology or limits paragraph says so once, and the conclusion repeats the condition. Verdict = fact base + measures + remaining uncertainty.
-8. **Unknown values.** Investors, file numbers, dates, species, distances, standards and dimensions that the inputs do not hold become `[OVĚŘIT: …]`, or the sentence is dropped.
+8. **Unknown values.** Investors, file numbers, dates, species, distances, standards and dimensions that the inputs do not hold become `[OVĚŘIT: …]`, or the sentence is dropped. Write the sentence so that it also reads true in the plain version
+   (no marks): state the limit in words ("v podkladech není doloženo") next to the mark, or give the passage its plain wording `[[ … ==> … ]]` (`chapter-markup.md`).
 
 ## `[OVĚŘIT: …]`
 
+Every mark is also an entry of `verify` in `case.yaml` (why we do not know, where to find it, how the plain version words it); the plain version carries no mark, so the list `overeni.pdf` is where the biologist finds them.
 `[OVĚŘIT: what exactly is uncertain; who or what can settle it]`: one point per bracket, specific enough that the biologist can act without rereading the chapter (`[OVĚŘIT: požadavky proti originálu výzvy č. j. …]`).
 They are highlighted in the DOCX and listed in `out/review-notes-*.md`. Mark every value you cannot trace; the number follows from the gaps, never from a target. A draft with very few points for a case with one field visit, or with more than
 about forty, deserves a second look at what was over-stated or which inputs are missing: tell the user before polishing a draft whose gaps are that large.

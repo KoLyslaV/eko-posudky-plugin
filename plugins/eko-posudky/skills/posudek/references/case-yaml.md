@@ -47,7 +47,11 @@ chapter files are in `chapter-markup.md`.
   `cause` (why the conflict arose), `resolve` (whom to ask and where to find the information: authority, designer, client, OLH, e-Sbírka, cadastre), optional `docs` (documents whose text uses either value; default all, `[]` = none)
   and optional `not_in_text` (strings the version without marks must not contain, e.g. the rejected value). The short form `[title, sources, [docs]]` still reads but lacks the fields the list needs, so `check` fails on it.
   `check` requires, in every document the entry concerns, an inline `[OVĚŘIT: rozpor – A vs B]` that shares a word or number with the title (one marker per entry), and no rejected value in the version without marks.
-  `build` writes both versions and `out/rozpory.docx/.pdf` from these entries. `known_gaps` – strings.
+  `build` writes the three versions and `out/rozpory.docx/.pdf` from these entries. `known_gaps` – strings.
+- `verify` – one mapping per point to verify (every `[OVĚŘIT: reason]` mark that is not a contradiction): `title`, `match` (substrings of the marks it covers, case and diacritics ignored; the first entry whose `match` occurs in a mark owns it),
+  `why_unknown` (why we do not know it), `where_to_find` (whom to ask, which register or document), `in_plain` (how the plain version words it: the limit stated in ordinary words, or "the sentence stands true without the mark"),
+  optional `docs` and `not_in_plain` (strings the plain version must not contain, e.g. a guessed value). Group marks that share a cause into one entry (about 15–25 entries for 50–70 marks). A mark without an entry, a bare `[OVĚŘIT]` and an incomplete entry fail `check`;
+  marks beginning `doplnit` (identification data) are covered by a built-in entry. `build` writes `out/overeni.docx/.pdf` from these entries.
 - `checks` – `distances: [{layer: les|toky|vod_plochy|mokrady|biotopy|biotopy_natural, rank: 0, label: "9 m", docs: [bp]}]`
   (the stated distance must equal the measured one and appear in the text) and `must_contain: [{text, docs}]`
   (sentences that must be present, e.g. the verdict).

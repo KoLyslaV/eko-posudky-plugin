@@ -25,8 +25,11 @@ Each one prevents a failure seen in real cases. They hold in every phase.
    an input file or a source you opened in this session. What you cannot trace is written `[OVĚŘIT: what exactly, who can settle it]`.
 2. **Contradictions go to the biologist, in a list.** When two sources disagree (PD vs drawing, drawing vs law, visit dates), the text carries the value you find more probable
    (usually the primary-source or measured one) and states one value per fact. Each conflict is an entry in `contradictions` (what each source says, the value used and why, why the conflict arose, whom to ask and where to look).
-   Every document is built in two versions: one where `[OVĚŘIT: rozpor – A vs B]` stands at the place that uses the value, and the same text without these marks; one list of contradictions goes with both.
+   Every document is built in three versions from the one set of chapters: (1) `<id>-s-rozpory`, with `[OVĚŘIT: rozpor – A vs B]` at the place that uses the value and every other `[OVĚŘIT]` point; (2) `<id>-bez-rozporu`,
+   the same without the contradiction marks; (3) `<id>-cisty-text`, with no mark at all. Two lists go with them: contradictions (`rozpory`) and points to verify (`overeni`).
    A value from a reference export (invariant 7) never counts as one side of a conflict: re-measure it.
+   The plain version never turns an unknown into a fact. Deleting a mark must leave a true sentence; where the mark stands for a missing value, or deleting it would make an unverified claim read as established, give the plain wording
+   `[[ text with the mark ==> the sentence as it reads in the plain version ]]` and state the limit in ordinary words ("v podkladech není doloženo", "nebylo ověřeno"), never an invented value. Every `[OVĚŘIT]` mark belongs to an entry of `case.yaml → verify`.
 3. **Observed, assumed, not excluded.** A species the biologist saw is a finding; a species the habitat or NDOP suggests is an assumption,
    written as one. One season never proves absence: name the missing seasons and turn the missing survey into a measure.
 4. **Distances come from the real footprint** of the works whenever it is known; the text says whether a number is measured from the footprint or from the parcel boundary.
@@ -62,8 +65,8 @@ Do them in order and read each phase's reference when you reach it. A phase ends
 | 1 | Intake | `references/intake.md`, `references/case-yaml.md`, the evidence part of `references/writing-rules.md` | every input file read; `case.yaml` filled with sources; each unknown is in `known_gaps`; each disagreement in `contradictions`; the user told what is missing and what it costs |
 | 2 | Collect | `references/collect.md` | log ends with `collect finished`; every problem it lists is in `known_gaps`; footprint file exists or its absence is a gap; NDOP/GBIF state decided |
 | 3 | Analyse | `references/analyse-write.md` | `analyze` ran after the last `case.yaml` edit; `work/gaps.md` read; every protected species has an `occurrence.relation`; KR: `kr-ratings.yaml` written |
-| 4 | Synthesise | `references/analyse-write.md`, `references/types/<type>.md` per document, `references/impact-measures.md`, `references/writing-rules.md`, `references/legal-basis.md`, `references/chapter-markup.md` | one file per top-level chapter of the outline; impacts, measures and verdict planned before any prose; each chapter reread against the facts |
-| 5 | Build, check, review | `references/build-handover.md` | `build` ran (both versions of each document and the list of contradictions); `check` passes without changing `outline` or `status` to get there; PDF pages looked at; independent review answered |
+| 4 | Synthesise | `references/analyse-write.md`, `references/types/<type>.md` per document, `references/impact-measures.md`, `references/writing-rules.md`, `references/legal-basis.md`, `references/chapter-markup.md` | one file per top-level chapter of the outline; impacts, measures and verdict planned before any prose; each chapter reread against the facts; each `[OVĚŘIT]` has its `verify` entry and, where deleting it would break or overstate the sentence, its plain wording |
+| 5 | Build, check, review | `references/build-handover.md` | `build` ran (the three versions of each document and both lists); `check` passes without changing `outline` or `status` to get there; PDF pages looked at; the plain version read through once; independent review answered |
 | 6 | Hand over | `references/build-handover.md`, `references/quality-bar.md` | the hand-over message below is sent |
 
 Start of a run: if `$ARGUMENTS` is a path to an existing case, continue at the first phase whose outputs are missing (`case.yaml`,
@@ -82,8 +85,8 @@ goes to the user verbatim with its cause. Phase 5 also includes the independent 
 
 ## Hand-over message (Czech)
 
-1. Outcome first: documents (names, pages), verdicts and the conditions they depend on; say plainly that they are drafts. Name the files: per document `<id>-s-rozpory.pdf` (contradictions marked in the text) and `<id>-bez-rozporu.pdf` (same text, the more probable value only), plus `rozpory.pdf` (the list).
-2. What needs the biologist: the three to five `[OVĚŘIT]` points that change the verdict or the legal basis, then the contradictions (state the count, also when it is 0; the details are in `rozpory.pdf`).
+1. Outcome first: documents (names, pages), verdicts and the conditions they depend on; say plainly that they are drafts. Name the files: per document `<id>-s-rozpory.pdf` (contradictions and points to verify marked in the text), `<id>-bez-rozporu.pdf` (same text, the more probable value only, points to verify still marked) and `<id>-cisty-text.pdf` (no marks), plus `rozpory.pdf` and `overeni.pdf` (the two lists).
+2. What needs the biologist: the three to five `[OVĚŘIT]` points that change the verdict or the legal basis, then the contradictions and the points to verify (state both counts, also when 0; the details are in `rozpory.pdf` and `overeni.pdf`).
 3. What is missing and would change the result most (field seasons, PD, visualisations, blocked data hosts).
 4. Each check as run or not run, with the reason: `check` result, PDF pages viewed, independent review, paragraph numbers still to confirm in e-Sbírka.
 5. Where the files are.

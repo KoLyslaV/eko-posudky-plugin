@@ -47,10 +47,13 @@ s podklady. Claude se zeptá jen na to, co v podkladech nenajde (parcely, výšk
 vaše identifikační údaje – ty se uloží jednou). Případ vzniká ve složce `<případ>/` (podklady `inputs/`, pracovní
 data `work/`, kapitoly `content/`, výstup `out/`).
 
-Výstup: každý dokument ve dvou verzích – `out/<dokument>-s-rozpory.pdf` (rozpory mezi podklady jsou označeny přímo v textu
-jako `[OVĚŘIT: rozpor – …]`) a `out/<dokument>-bez-rozporu.pdf` (stejný text bez těchto značek, s variantou, která je podle
-zpracovatele pravděpodobnější; k tomu i DOCX) – a `out/rozpory.pdf`, seznam rozporů: co říkají zdroje, kterou hodnotu text
-používá a proč, proč rozpor vznikl a jak ho vyřešit (koho se zeptat, kde informaci získat). Dále `out/review-notes-<dokument>.md`
+Výstup: každý dokument ve třech verzích (PDF i DOCX):
+- `out/<dokument>-s-rozpory.pdf` – rozpory mezi podklady jsou označeny přímo v textu jako `[OVĚŘIT: rozpor – …]` a žlutě jsou i ostatní místa k ověření;
+- `out/<dokument>-bez-rozporu.pdf` – stejný text bez rozporů: stojí v něm jen ta varianta, která je podle zpracovatele pravděpodobnější (místa k ověření zůstávají označena);
+- `out/<dokument>-cisty-text.pdf` – čistý text bez jakýchkoli značek; kde by prosté vypuštění značky nechalo neověřené tvrzení znít jako ověřené, je to řečeno obyčejnou větou („v podkladech není doloženo“).
+
+K nim dva seznamy pro celý případ: `out/rozpory.pdf` (co říkají zdroje, kterou hodnotu text používá a proč, proč rozpor vznikl a jak ho vyřešit) a
+`out/overeni.pdf` (místa k ověření: kde se v textu projeví, proč to nevíme, kde to zjistit a jak to čte čistý text). Dále `out/review-notes-<dokument>.md`
 s body `[OVĚŘIT]` a chybějícími podklady.
 
 ## Omezení – co plugin nedělá
