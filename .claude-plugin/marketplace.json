@@ -1,12 +1,15 @@
 {
   "name": "eko-posudky",
-  "description": "Pluginy pro tvorbu ekologických posudků",
-  "owner": { "name": "kolyslav" },
+  "description": "Plugin pro biology: z podkladů k případu vytvoří koncept ekologického posudku (DOCX)",
+  "owner": {
+    "name": "kolyslav",
+    "url": "https://github.com/KoLyslaV"
+  },
   "plugins": [
     {
       "name": "eko-posudky",
       "source": "./plugins/eko-posudky",
-      "description": "Kompletní posudek dopadu záměru na přírodu a krajinu z podkladů biologa (geodata, analýza, odborné kapitoly, DOCX, kontrola)."
+      "description": "Z podkladů biologa vytvoří kompletní koncept posudku ve Wordu: biologické posouzení, krajinný ráz (§ 12 ZOPK), § 67. Sám stáhne veřejná geodata, změří vzdálenosti, napíše odborné kapitoly a zkontroluje výsledek. Spuštění: /eko-posudky:posudek. Koncept k revizi autorizovanou osobou."
     }
   ]
 }
