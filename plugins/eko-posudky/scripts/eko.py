@@ -157,6 +157,15 @@ def ndop(argv, quiet=False):
     if not kus:
         print("[eko] ndop: no cadastral area known; run collect first or pass --ku \"Název k. ú.\"")
         return 2
+    import urllib.request
+    try:                                  # no point installing a browser driver when the portal cannot be reached from this network
+        urllib.request.urlopen(urllib.request.Request("https://portal23.nature.cz/nd", headers={"User-Agent": "eko-posudky"}), timeout=20)
+    except Exception as e:
+        if getattr(e, "code", None) is None:
+            print(f"[eko] ndop: the NDOP portal (portal23.nature.cz) cannot be reached from this network ({str(e)[:90]}). "
+                  f"Download the export yourself (portal, Filtr nálezových dat → export; or run this command on a computer with access) and put the CSV files into "
+                  f"{case / 'inputs' / 'occurrence'}; the assessment continues without it, occurrence data stay [OVĚŘIT] until then.")
+            return 5
     try:
         import playwright  # noqa: F401
     except ImportError:
@@ -204,6 +213,14 @@ def collect(argv):
         chyby = (json.loads((geo / "data.json").read_text(encoding="utf-8")) or {}).get("chyby") or {}
     except Exception:
         chyby = {}
+    try:
+        miss = (json.loads((geo / "data.json").read_text(encoding="utf-8")) or {}).get("nenalezene_parcely") or []
+    except Exception:
+        miss = []
+    if miss:
+        print(f"[eko] WARNING: {len(miss)} parcel(s) are not in RÚIAN (merged or renumbered since the documentation?) and were skipped: {'; '.join(miss)}. "
+              "The analysis uses the remaining parcels; draw the footprint from the situation drawing (eko.py georef) and verify the parcels in the cadastre.")
+        problems.append("parcels not found: " + str(len(miss)))
     if chyby:
         print(f"[eko] WARNING: {len(chyby)} data layer(s) were not available: {', '.join(sorted(chyby))}. "
               "Facts from them will be marked [OVĚŘIT] in the document (see inputs/geodata/podklady.md, section 'Nedostupné vrstvy'). "

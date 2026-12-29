@@ -64,7 +64,7 @@ def main(case: Path, doc_id: str | None = None) -> int:
     if hit:
         fails.append(f"the document names the competitor tool ({len(hit)}x, e.g. '{hit[0]}'): remove it and re-establish the data from a primary source or mark [OVĚŘIT]")
     # 3. unresolved placeholders
-    for pat in (r"\{\{", r"\{fig:", r"\{tab:", r"\[DOPLNIT"):
+    for pat in (r"\{\{", r"\{fig:", r"\{tab:", r"\{#", r"\[DOPLNIT"):
         if re.search(pat, text):
             fails.append(f"unresolved placeholder {pat}")
     # 4. measures: O1.. (biological assessment) or K1.. (landscape character); used must be defined (here or in a sister

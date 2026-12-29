@@ -98,12 +98,18 @@ def _parcela_where(kod, cislo):
     return w
 
 
+MISSING = []        # parcels that RÚIAN does not know (merged or renumbered since the project documentation), filled by parcely()
+
+
 def parcely(ku_parcely):
     """ku_parcely = {'Název k. ú.': ['123/4', 'st. 56'], ...} -> (polygon, seznam parcel).
 
     Stavební parcely zadávejte s předponou 'st.'. Vrací sjednocený polygon v S-JTSK.
+    Parcela, kterou RÚIAN nezná (sloučená nebo přečíslovaná po vydání dokumentace), se vypíše a přeskočí (seznam je v MISSING);
+    chyba nastane jen tehdy, když nenajdeme žádnou.
     """
     geoms, info = [], []
+    MISSING.clear()
     for ku, cisla in ku_parcely.items():
         kod = ku_kod(ku)
         for c in cisla:
@@ -112,7 +118,9 @@ def parcely(ku_parcely):
                      returnGeometry="true", outSR="5514")
             fs = r.get("features", [])
             if not fs:
-                raise ValueError(f"Parcela {c} v k. ú. {ku} ({kod}) nenalezena")
+                MISSING.append(f"{ku}: {c}")
+                print(f"VAROVÁNÍ: parcela {c} v k. ú. {ku} není v RÚIAN (sloučená nebo přečíslovaná?); přeskakuji", flush=True)
+                continue
             a = fs[0]["attributes"]
             geoms.append(esri_to_shape(fs[0]["geometry"]))
             info.append({"ku": ku, "ku_kod": kod,
@@ -120,6 +128,8 @@ def parcely(ku_parcely):
                          "druh": DRUH_POZEMKU.get(a["druhpozemkukod"], str(a["druhpozemkukod"])),
                          "vyuziti": ZPUSOB_VYUZITI.get(a["zpusobyvyuzitipozemku"]) if a["zpusobyvyuzitipozemku"] else None,
                          "vymera_m2": a["vymeraparcely"]})
+    if not geoms:
+        raise ValueError("Žádná ze zadaných parcel nebyla v RÚIAN nalezena: " + "; ".join(MISSING))
     return unary_union(geoms), info
 
 
