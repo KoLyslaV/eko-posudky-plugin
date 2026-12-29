@@ -8,6 +8,7 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py profile [--jmeno ... --adresa ... --ico ... --autorizace ...]   show / save the author's identity (reused by every case)
   eko.py new-case <case_dir> --name "<záměr>" [--docs bp,kr,par67]   scaffold a case folder with case.yaml template
   eko.py collect <case_dir> --parcely "k.ú.: 1/1, st. 2" [--vyska 8.4] [--okruh 2000] [--krajina] [--gbif]
+  eko.py ndop <case_dir> [--ku "Název k. ú." ...] [--od 2016] [--login]   NDOP export of the user's own ISOP account -> inputs/occurrence/
   eko.py ndop-import <case_dir> <ndop.md>        NDOP summary table (Markdown) -> inputs/occurrence/ndop.csv
   eko.py georef <case_dir> --vertices | --image <situation.png> --anchors ... --polygon/--line ...   situation drawing -> footprint GeoJSON
   eko.py proximity <case_dir> [footprint.geojson] [radius_m]
@@ -73,14 +74,16 @@ def doctor():
         p = which_any(*names)
         print(f"{label}: {p or 'not found – ' + need + '; the DOCX is still built, without PDF/cached page numbers'}")
     import urllib.request
-    for host in ("https://ags.cuzk.gov.cz", "https://gis.nature.cz", "https://opendata.chmi.cz", "https://api.gbif.org", "https://mapy.geology.cz"):
+    for host in ("https://ags.cuzk.gov.cz", "https://gis.nature.cz", "https://opendata.chmi.cz", "https://api.gbif.org", "https://mapy.geology.cz", "https://portal23.nature.cz", "https://login.nature.cz"):
         try:
             urllib.request.urlopen(urllib.request.Request(host, headers={"User-Agent": "eko-posudky"}), timeout=15)
             print(f"network {host}: ok")
         except Exception as e:  # any HTTP answer proves reachability; only transport errors count
             reachable = getattr(e, "code", None) is not None
             print(f"network {host}: {'ok (HTTP %s)' % e.code if reachable else 'NOT reachable – ' + str(e)[:80]}")
-            ok &= reachable or "geology" in host     # ČGS (geology) is often blocked; the chapter then carries [OVĚŘIT]
+            ok &= reachable or "geology" in host or "nature.cz" in host and host.split("//")[1].split(".")[0] in ("portal23", "login")     # ČGS (geology) is often blocked; the chapter then carries [OVĚŘIT]
+            if not reachable and host.split("//")[1].split(".")[0] in ("portal23", "login"):
+                print("   -> not fatal: the NDOP export (eko.py ndop) cannot be downloaded from this network; supply an export file instead")
             if not reachable and "geology" in host:
                 print("   -> not fatal: geology, hydrogeology and mineral-resource facts cannot be fetched and will be marked [OVĚŘIT] in the document")
     print(f"author profile: {'present (' + str(PROFILE) + ')' if PROFILE.exists() else 'missing – run: eko.py profile --jmeno "Jméno Příjmení" --adresa "Ulice 1, 100 00 Město" --ico 12345678 --autorizace "č. j. ..."'}")
@@ -133,6 +136,48 @@ def new_case(argv):
     return 0
 
 
+def ndop(argv, quiet=False):
+    """Download the NDOP export with the user's own ISOP login (browser profile kept in ~/.eko-posudky/ndop-profile).
+    Exit codes: 0 ok, 4 not signed in (run once with --login), 5 portal problem. Never fatal for the assessment."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="eko.py ndop")
+    ap.add_argument("case")
+    ap.add_argument("--ku", action="append", help="cadastral area exactly as NDOP names it (default: those of the parcels in data.json)")
+    ap.add_argument("--od", type=int, default=__import__("datetime").date.today().year - 10)
+    ap.add_argument("--login", action="store_true", help="open a browser window once and sign in to ISOP yourself")
+    a = ap.parse_args(argv)
+    case = Path(a.case)
+    kus = a.ku
+    if not kus:
+        try:
+            parc = (json.loads((case / "inputs/geodata/data.json").read_text(encoding="utf-8")) or {}).get("parcely") or []
+            kus = sorted({p["ku"] for p in parc if p.get("ku")})
+        except Exception:
+            kus = []
+    if not kus:
+        print("[eko] ndop: no cadastral area known; run collect first or pass --ku \"Název k. ú.\"")
+        return 2
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        print("[eko] installing playwright (one-time) ...", flush=True)
+        if subprocess.run([str(vpython()), "-m", "pip", "install", "-q", "playwright>=1.40"]).returncode:
+            print("[eko] ndop: playwright could not be installed; put an NDOP export into inputs/occurrence/ instead")
+            return 5
+    args = [x for k in kus for x in ("--ku", k)] + ["--od", a.od, "--out", case / "inputs" / "occurrence", "--profile", HOME / "ndop-profile"]
+    if a.login:
+        args.append("--login")
+    rc = run_script("collect/ndop.py", *args)
+    if rc == 0:
+        print("[eko] ndop: export written to inputs/occurrence/ (ndop_vse.csv, ndop_vyznamne.csv, ndop.md); cite NDOP, AOPK ČR with the query date (CC BY-SA 4.0)")
+    elif rc == 4:
+        print("[eko] ndop: not signed in. Ask the user to run once:  eko.py ndop <case> --login  and sign in in the window "
+              "(the plugin never sees the password). Meanwhile continue without NDOP: use --gbif or mark occurrence data [OVĚŘIT].")
+    else:
+        print(f"[eko] ndop: failed (exit code {rc}); the assessment can continue without it ([OVĚŘIT] for occurrence data)")
+    return rc
+
+
 def collect(argv):
     import argparse
     ap = argparse.ArgumentParser(prog="eko.py collect")
@@ -144,6 +189,7 @@ def collect(argv):
     ap.add_argument("--vis-okruh", type=int, help="radius of the visibility analysis in m (default: --okruh, 3000 with --krajina)")
     ap.add_argument("--krajina", action="store_true", help="also relief and ZABAGED features within 3 km (landscape-character documents)")
     ap.add_argument("--gbif", action="store_true", help="download GBIF records within 1.5 km into inputs/occurrence/gbif.csv (no NDOP account)")
+    ap.add_argument("--ndop", action="store_true", help="also try the NDOP export with the user's saved ISOP sign-in (never blocks collect)")
     ap.add_argument("--nazev", default="")
     a = ap.parse_args(argv)
     case = Path(a.case)
@@ -178,6 +224,10 @@ def collect(argv):
           "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
     if a.gbif:
         stage("gbif", "collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
+    if a.ndop:
+        r = ndop([str(case)], quiet=True)
+        if r:
+            problems.append("ndop not downloaded")
     if a.krajina:
         stage("relief", "collect/relief.py", "--parcely", ";".join(a.parcely), "--okruh", 1000, "--out", geo)
         stage("landscape features", "collect/krajina_prvky.py", footprint, geo / "krajina_prvky.json")
@@ -212,6 +262,8 @@ def main():
         return run_script("proximity.py", fp, case / "work/proximity.json", *(args[2:3] or []))
     if cmd == "georef":
         return run_script("georef.py", *args)
+    if cmd == "ndop":
+        return ndop(args)
     if cmd == "ndop-import":      # eko.py ndop-import <case_dir> <ndop.md>
         return run_script("collect/ndop_import.py", args[1], Path(args[0]) / "inputs" / "occurrence" / "ndop.csv")
     if cmd == "media":
