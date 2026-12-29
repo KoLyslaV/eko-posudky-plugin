@@ -1,86 +1,54 @@
-# Criteria lists for the landscape-character document (method Vorel a kol. 2004; names as in the ATI Fusion template)
+# Checklists for the landscape-character document
 
-## Analytical criteria of the visual characteristic (chapter 5.4: table `Č. | Kritérium | Zjištěno`)
+Source and status. These checklists were compiled for this plugin. Their basis is § 12 odst. 1 of Act 114/1992 Sb. (ZOPK) and the published method of Vorel, Bukáček, Matějka, Culek and Sklenička (2004), *Metodický postup posouzení vlivu navrhované stavby, činnosti nebo změny využití území na krajinný ráz* (Praha, ČVUT; https://uzemi.eu/wp-content/uploads/Publikace/Metodicky_postup_2004.pdf). From the method they take only what it says in general terms (section B.2.4: the visual characteristic is formed by spatial composition, mosaic, areal, linear and point structure, colour and contrast of boundaries, geometrisation, horizons, distinguishability, harmony of scale and of relations; the cultural value is indicated by architectural and heritage values). Selection, grouping and wording are our own: they are a prompt for the writer, not a quotation of the method or of any template, and the authorised person may add, drop or reword items. Do not present them in the document as "criteria of the method".
 
-Fill the `Zjištěno` column per criterion from map, viewshed, AOPK description and photographs; mark criteria that only a field visit
-from the viewpoints can confirm with `[OVĚŘIT]`. The Fusion template has 30 criteria in 7 groups:
+## 1. What to look at in the visual characteristic (chapter 5.4: table `Č. | Hledisko | Zjištěno`)
 
-- **(1)** Charakter vymezení prostoru
-  - 1.1 Zřetelné vymezení prostorů terénním horizontem
-  - 1.2 Zřetelné vymezení prostorů okraji porostů
-  - 1.3 Zřetelné vymezení prostorů cennou zástavbou
-  - 1.4 Vymezení prostorů více horizonty
-  - 1.5 Charakteristické průhledy a přítomnost míst panoramatického vnímání krajiny
-- **(2)** Rysy prostorové struktury
-  - 2.1 Maloplošná struktura – mozaika drobných ploch a prostorů s převažujícím přírodním charakterem
-  - 2.2 Maloplošná struktura – mozaika s výraznými prvky rozptýlené zeleně v krajině se zemědělským využitím
-  - 2.3 Velkoplošná struktura otevřených ploch a větších porostních celků s harmonickým výrazem
-- **(3)** Konfigurace liniových prvků
-  - 3.1 Zřetelné linie morfologie terénu (horizonty, hrany, hřbetnice atd.)
-  - 3.2 Zřetelné linie vegetačních prvků (okraje lesních porostů, aleje, doprovodná zeleň atd.)
-  - 3.3 Zřetelné linie zástavby
-- **(4)** Konfigurace bodových prvků
-  - 4.1 Přítomnost zřetelných terénních dominant
-  - 4.2 Přítomnost zřetelných architektonických dominant
-  - 4.3 Neobvyklý tvar nebo druh dominanty
-  - 4.4 Přítomnost vedlejších prostorových akcentů
-- **(5)** Rozlišitelnost
-  - 5.1 Výraznost, neopakovatelnost, zapamatovatelnost scenerie
-  - 5.2 Neopakovatelnost krajinných forem
-  - 5.3 Výraznost a nezaměnitelnost významu prvků krajiny ve vizuální scéně
-  - 5.4 Výraznost či nezaměnitelnost způsobů hospodářského využití krajiny
-  - 5.5 Kontrast, symetrie, vyvážená asymetrie, gradace, dynamické či statické působení jako výrazný rys krajinné scény
-- **(6)** Harmonie měřítka krajiny
-  - 6.1 Zřetelná harmonie měřítka zástavby bez výrazně měřítkově vybočujících staveb
-  - 6.2 Zřetelný soulad měřítka prostoru a měřítka jednotlivých prvků
-  - 6.3 Dochované tradiční měřítkové vztahy stop hospodářské činnosti a krajiny
-- **(7)** Harmonie vztahů v krajině
-  - 7.1 Soulad forem osídlení a přírodního prostředí
-  - 7.2 Harmonický vztah zástavby a přírodního rámce
-  - 7.3 Soulad hospodářské činnosti a přírodního prostředí
-  - 7.4 Uplatnění kulturních dominant v krajinné scéně
-  - 7.5 Uplatnění míst s kulturním významem
-  - 7.6 Působivá skladba prvků krajinné scény
-  - 7.7 Výrazně přírodní nebo přírodě blízký charakter scenerie
+For every item write one finding in `Zjištěno`, with its source (map, viewshed, AOPK description, photograph). Mark items that only a visit to the viewpoints can settle with `[OVĚŘIT]`. Number the items `V1, V2, …` in the order below.
 
-## Indicators of cultural and historical value (5.1: table `Indikátor | Přítomnost v DoKP | Konkrétně`)
+**Where the view ends (limits of the scene)**
+- V1 Který terénní horizont uzavírá pohled z pohledových stanovišť a jak daleko leží.
+- V2 Kde pohled uzavírají okraje lesa, zeleň nebo zástavba a kde se naopak otevírají dálkové výhledy.
+- V3 Zda v okolí existují místa s panoramatickým výhledem, ze kterých je záměr vidět.
 
-- Nemovité kulturní památky (ÚSKP)
-- Území s archeologickými nálezy – kat. I
-- Území s archeologickými nálezy – kat. II
-- Krajinné dominanty (ÚAP)
-- Urbanistické a krajinné hodnoty (ÚAP)
-- Památkové rezervace a zóny (MPR, VPR, MPZ, VPZ)
-- Krajinné památkové zóny
-- Sakrální objekty (kostely, kaple)
-- Povrchová těžba a lomy
-- Nadzemní elektrické vedení
-- Areály hradů, zámků a klášterů
-- Chatové osady a rekreační zástavba
-- Průmyslové a zemědělské areály
-- Vinice a chmelnice
-- Kříže, boží muka a sloupy
-- Skládky a úložná místa
-- Hrady, zámky, tvrze a zříceniny
-- Větrné mlýny a těžní věže
-- Technické vertikály (vysílače, vodojemy, komíny)
-- Haldy a odkaliště
-- Lanové dráhy a lyžařské vleky
-- Stávající větrné elektrárny
-- Elektrárny
-- Rozvodny a transformovny
-- Cenné stavby a místa (ÚAP)
-- Ochranná pásma památek a památkových území
-- Světové dědictví UNESCO
-- Nárazníkové zóny světového dědictví UNESCO
+**How the scene is put together (composition)**
+- V4 Zda se krajina skládá z drobné mozaiky ploch, nebo z velkých jednotných celků (pole, louky, lesy).
+- V5 Které linie scénu drží: terénní hrany, řady stromů, meze a okraje porostů, okraje zástavby.
+- V6 Které body vyčnívají: přírodní a stavební dominanty, solitéry, drobné akcenty, a zda je mezi nimi záměr.
+- V7 Zda se v obraze výrazně uplatňují barvy a kontrast hranic mezi plochami (les × louka × zástavba).
+- V8 Zda je uspořádání ploch pravidelné (geometrické) nebo přirozeně členité.
 
-## Legal criteria of § 12 odst. 1 ZOPK (impact table at the end of chapter 5 and in 7: `Kritérium | Směr vlivu | Míra vlivu`)
+**How recognisable it is**
+- V9 Čím se scéna liší od okolní krajiny a zda je zapamatovatelná.
+- V10 Zda má krajina rozpoznatelný místní způsob využívání (pastviny, sady, vinice, rybníky) a zda se záměr s ním shoduje.
 
-- Vliv na rysy a hodnoty přírodní charakteristiky
-- Vliv na rysy a hodnoty kulturní a historické charakteristiky
-- Vliv na VKP
-- Vliv na ZCHÚ
-- Vliv na kulturní dominanty
-- Vliv na estetické hodnoty
-- Vliv na harmonické měřítko krajiny
-- Vliv na harmonické vztahy v krajině
+**Scale**
+- V11 Jak velké jsou objemy záměru proti stávající zástavbě a proti velikosti prostoru, v němž stojí.
+- V12 Zda zůstaly zachovány tradiční poměry mezi velikostí sídel, polí a prvků krajiny, a zda je záměr nenaruší.
+
+**Relations in the landscape**
+- V13 Zda zástavba navazuje na terén a vegetaci (poloha na svahu, v údolí, na hraně lesa).
+- V14 Zda hospodářské využití odpovídá přírodním podmínkám a které rušivé prvky (vedení, areály, skládky) scénu narušují.
+- V15 Jaký je podíl přírodních a přírodě blízkých složek a jak se uplatňují vedle zástavby.
+
+## 2. Heritage and value indicators (chapter 5.1: table `Indikátor | Přítomnost v DoKP | Konkrétně`)
+
+Write one row per indicator that the data layers can answer; omit indicators that are meaningless for the place and say so in one sentence. State for each row the layer it comes from (ÚSKP/NPÚ, ÚAP, ZABAGED, AOPK, ČÚZK).
+
+- **Protected heritage:** nemovité kulturní památky; památkové rezervace a zóny včetně ochranných pásem; území s archeologickými nálezy (kategorie I a II); památky světového dědictví a jejich nárazníkové zóny.
+- **Landmarks and valued places:** krajinné dominanty a cenné stavby a místa z územně analytických podkladů; hrady, zámky, zříceniny a kláštery; kostely, kaple a drobná sakrální architektura (kříže, boží muka, sloupy).
+- **Traces of cultivation:** historické formy využití (vinice, chmelnice, sady, rybníky, historické cesty a aleje), pokud je data nebo terén dokládají.
+- **Disturbing elements:** nadzemní vedení, technické vertikály (vysílače, věžové vodojemy, komíny, větrné elektrárny), lomy a těžba, skládky a haldy, průmyslové a zemědělské areály, rekreační zástavba ve volné krajině, lanové dráhy a vleky.
+
+## 3. Legal aspects (§ 12 odst. 1 ZOPK; impact table at the end of chapter 5 and in 7: `Hledisko | Směr vlivu | Míra vlivu`)
+
+§ 12 odst. 1 protects the character of a place (its natural, cultural and historical characteristic) against activity that lowers its aesthetic and natural value, with regard to significant landscape features, specially protected areas, cultural dominants and the harmony of scale and relations. Rate the project against each of these (the same list the method uses for its overall assessment, B.2.5):
+
+- přírodní charakteristika a přírodní hodnoty
+- kulturní a historická charakteristika
+- estetické hodnoty
+- významné krajinné prvky (VKP)
+- zvláště chráněná území (ZCHÚ)
+- kulturní dominanty krajiny
+- harmonické měřítko
+- harmonické vztahy v krajině

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Consistency checks on the built DOCX. Exit code 1 if a hard check fails.
 
-Hard checks: every Fusion chapter exists and is not empty; no unresolved
+Hard checks: every chapter of the reference outline exists and is not empty; the document never names
+the competitor tool whose exports may have served as input (ATI Fusion, AQUA TERRA INOVA); no unresolved
 placeholders; every measure Ox that is referenced is defined (and vice versa);
 distances stated in the text equal the measured ones; verdict statements agree.
 Soft output: the list of [OVĚŘIT] points the biologist must resolve.
@@ -27,7 +28,8 @@ def main(case: Path, doc_id: str | None = None) -> int:
     fpath = case / "work" / (f"fusion_{doc_id}/fusion.json" if doc_id else "fusion.json")
     # cases without a Fusion export of their own state the reference outline in case.yaml (documents.<id>.outline)
     outline = (cfg.get("documents", {}).get(doc_id, {}) if doc_id else cfg.get("document", {})).get("outline")
-    paras = [(p.style.name, p.text) for p in doc.paragraphs]
+    # themes separate chapter numbers with an en/em space: compare headings with whitespace normalised
+    paras = [(p.style.name, re.sub(r"\s+", " ", p.text) if p.style.name.startswith("Heading") else p.text) for p in doc.paragraphs]
     text = "\n".join(t for _, t in paras) + "\n" + "\n".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
     fails = []
 
@@ -42,13 +44,25 @@ def main(case: Path, doc_id: str | None = None) -> int:
     want += [w for w in (outline or []) if w not in want]   # case.yaml outline is always enforced, in addition to the Fusion list
     miss = [w for w in want if w not in ours_set]
     if miss:
-        fails.append(f"chapters missing vs Fusion: {miss}")
+        fails.append(f"chapters missing vs reference outline: {miss}")
     # 2. empty chapters: heading directly followed by a heading of same or higher level
     for i, (s, t) in enumerate(paras[:-1]):
         if s.startswith("Heading") and t not in SKIP:
             nxt = paras[i + 1]
             if nxt[0].startswith("Heading") and int(nxt[0][-1]) <= int(s[-1]):
                 fails.append(f"empty chapter: {t}")
+    # 2b. a finished assessment never names the competitor tool (body, tables, headers, footers, properties); a value that only
+    # such an export had must be re-measured from the primary source or left out / marked [OVĚŘIT]
+    everything = [text]
+    for sec in doc.sections:
+        for part in (sec.header, sec.footer, sec.first_page_header, sec.first_page_footer):
+            everything.append("\n".join(p.text for p in part.paragraphs))
+            everything += [c.text for t in part.tables for r in t.rows for c in r.cells]
+    cp = doc.core_properties
+    everything += [cp.title or "", cp.author or "", cp.subject or "", cp.comments or "", cp.keywords or ""]
+    hit = re.findall(r"(?i)\bATI[\s\-]*FUSION\b|\bFusion\b|AQUA\s*TERRA(?:\s*INOVA)?|aquaterrainova", "\n".join(everything))
+    if hit:
+        fails.append(f"the document names the competitor tool ({len(hit)}x, e.g. '{hit[0]}'): remove it and re-establish the data from a primary source or mark [OVĚŘIT]")
     # 3. unresolved placeholders
     for pat in (r"\{\{", r"\{fig:", r"\{tab:", r"\[DOPLNIT"):
         if re.search(pat, text):

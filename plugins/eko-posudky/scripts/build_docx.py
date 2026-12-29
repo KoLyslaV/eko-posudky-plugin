@@ -581,6 +581,15 @@ def read_pages(pdf: Path, meta) -> dict:
     return pages
 
 
+def theme_key(case: Path, doc_id: str | None):
+    """`document.theme` of case.yaml (or documents.<id>.theme): herbar (default), zapisnik, mapa or none."""
+    import yaml
+    cfg = yaml.safe_load((case / "case.yaml").read_text(encoding="utf-8")) or {}
+    dcfg = {**cfg.get("document", {}), **(cfg.get("documents", {}).get(doc_id, {}) if doc_id else {})}
+    key = str(dcfg.get("theme", "herbar")).lower()
+    return None if key in ("none", "plain", "") else key
+
+
 def main(case: Path, doc_id: str | None = None):
     out, meta = build(case, None, doc_id)         # pass 1: layout without page numbers
     if soffice_bin() is None or not __import__("shutil").which("pdftotext"):
@@ -592,7 +601,14 @@ def main(case: Path, doc_id: str | None = None):
     out, meta = build(case, pages, doc_id)        # pass 2: cached page numbers
     pdf = to_pdf(out)
     missing = [w for w in [h[1] for h in meta["headings"]] + meta["captions"] if w not in pages]
-    print(f"built {out.name}; pdf {pdf.name}; page numbers found {len(pages)}, missing {len(missing)}")
+    theme = theme_key(case, doc_id)
+    if theme:                                       # own visual theme, then refresh the cached page numbers from the themed PDF
+        sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
+        import themes
+        themes.apply(out, out, theme)
+        themes.fix_toc_pages(out, out)
+        pdf = out.with_suffix(".pdf")
+    print(f"built {out.name} (theme {theme or 'plain'}); pdf {pdf.name}; page numbers found {len(pages)}, missing {len(missing)}")
     for m in missing[:8]:
         print("  no page for:", m)
 

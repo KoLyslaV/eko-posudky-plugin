@@ -299,7 +299,7 @@ def main(case: Path):
     # ---- landscape-character features: candidates + ratings -----------------------------------------------------------
     kr_features(case, cfg, geo, kp, vis, prox, facts, snip, gaps)
 
-    # ---- Fusion exports (optional): what Fusion left empty, its own figures --------------------------------------------------
+    # ---- reference exports of other tools (optional): used for the chapter list only; their text, figures and numbers are never copied
     fusion_empty = {}
     for doc_id, rel_path in (cfg.get("fusion") or {}).items():
         import parse_fusion
@@ -307,12 +307,6 @@ def main(case: Path):
         d.mkdir(exist_ok=True)
         fus = parse_fusion.parse(case / rel_path, d)
         fusion_empty[doc_id] = fus["empty_headings"]
-        for blk in fus["blocks"]:
-            if blk["type"] == "image" and blk.get("caption"):
-                m = re.match(r"Obrázek\s+(\d+):\s*(.*?)(?:; (podklad.*))?$", blk["caption"])
-                if m:
-                    figs[f"{doc_id}_{m.group(1)}"] = {"file": str((d / "fusion_media" / blk["file"]).relative_to(case)), "caption": m.group(2),
-                                                      "source": f'{m.group(3) or "export ATI Fusion"}; export ATI Fusion'}
     facts["fusion_empty"] = fusion_empty
 
     # ---- figures: generated maps, visibility map, photographs, project drawings ---------------------------------------------
@@ -331,6 +325,12 @@ def main(case: Path):
     nm = cfg.get("zamer", {}).get("nazev", "zájmové území")
     fig("lokalizace", G_ / "mapa_lokalizace.png", f"Lokalizace zájmového území ({nm})", f"podklad ČÚZK, vlastní zpracování {today}")
     fig("ortofoto", G_ / "mapa_ortofoto.png", "Zájmové území na ortofotomapě", "ortofoto ČÚZK")
+    M_ = inp / "maps"
+    zd = f"podklad ČÚZK (ZABAGED®, RÚIAN) a AOPK ČR, vlastní zpracování {today}"
+    fig("biotopy", M_ / "biotopy.png", "Přírodní biotopy podle mapování AOPK ČR v okolí záměru", zd)
+    fig("uses", M_ / "uses.png", "Územní systém ekologické stability v okolí záměru", zd)
+    fig("pozemky", M_ / "pozemky.png", "Druhy pozemků v okolí záměru podle katastru nemovitostí", zd)
+    fig("kultura", M_ / "kultura.png", "Značené turistické trasy a kulturní a technické prvky krajinné scény v okolí záměru", zd)
     fig("chranena_uzemi", G_ / "mapa_chranena_uzemi.png", "Chráněná území a Natura 2000 v okolí zájmového území", f"podklad ČÚZK, data AOPK ČR, {today}")
     if vj:
         h = (cfg.get("kr") or {}).get("height_m") or vj.get("vyska_m", "")
@@ -360,8 +360,8 @@ def main(case: Path):
     # ---- gaps and contradictions ---------------------------------------------------------------------------------------------
     gaps += cfg.get("known_gaps") or []
     lines = ["# Analysis gaps and contradictions\n",
-             "Chapters that ATI Fusion fills (geodata) are NOT copied: rewrite them from our own data (`facts.json`) and compare every number with the Fusion text; "
-             "each disagreement goes to `case.yaml → contradictions`.\n"]
+             "Chapters that a reference export fills (geodata) are NOT copied: write them from our own data (`facts.json`); a number that only the export has "
+             "is either re-measured from the primary source or left out / marked `[OVĚŘIT]`; each disagreement goes to `case.yaml → contradictions`.\n"]
     if fusion_empty:
         lines += ["## Chapters ATI Fusion left empty (expert content the synthesis must supply)\n"]
         for d_, hs in fusion_empty.items():

@@ -14,7 +14,8 @@ handing over; report any that fail.
 | Criterion | BP | KR | § 67 |
 |---|---|---|---|
 | Pages (guide, not a target) | 30–40 | 25–30 | 40–45 |
-| Chapters that Fusion leaves empty are written | all | all | all |
+| Chapters that the reference exports leave empty are written | all | all | all |
+| No mention of the competitor tool, its figures or its numbers as a source (`check.py` fails) | yes | yes | yes |
 | Impact table with grades before/after measures, each justified | yes | legal-criteria table | yes (table 8.3 + text per interest) |
 | Measures specific and checkable | 10–15 | 6–10 | 10–14 |
 | Verdict with condition and trigger (exemption logic) | yes | yes (two comparison bases) | yes |

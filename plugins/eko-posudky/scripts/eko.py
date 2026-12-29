@@ -78,7 +78,7 @@ def doctor():
         except Exception as e:  # any HTTP answer proves reachability; only transport errors count
             reachable = getattr(e, "code", None) is not None
             print(f"network {host}: {'ok (HTTP %s)' % e.code if reachable else 'NOT reachable – ' + str(e)[:80]}")
-            ok &= reachable or "geology" in host     # ČGS (geology) is often blocked; the chapter then uses the Fusion export or [OVĚŘIT]
+            ok &= reachable or "geology" in host     # ČGS (geology) is often blocked; the chapter then carries [OVĚŘIT]
     print(f"author profile: {'present (' + str(PROFILE) + ')' if PROFILE.exists() else 'missing – run: eko.py profile --jmeno ... (see skill)'}")
     return 0 if ok else 1
 
@@ -149,6 +149,8 @@ def collect(argv):
     rc = run_script("proximity.py", footprint, case / "work" / "proximity.json")
     if a.vyska:
         run_script("collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
+    run_script("collect/mapy.py", *pc, "--okruh", a.okruh, "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
+               "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
     if a.gbif:
         run_script("collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
     if a.krajina:
