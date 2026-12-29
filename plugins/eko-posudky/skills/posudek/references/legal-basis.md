@@ -4,7 +4,7 @@ Provisions the finished documents rely on. **Status of all rows: unconfirmed in 
 unreachable from the cloud; secondary sources only). Act 114/1992 Sb. (ZOPK) is amended repeatedly (Act 148/2023
 Sb. on the single environmental opinion; changes of the exemption grounds are announced from 1. 1. 2027). The review
 notes must list every paragraph cited; the biologist confirms against the current wording. Check the effective
-wording with a web search of the current e-Sbírka text if the host is reachable; otherwise leave the `[OVĚŘIT]`.
+wording with a web search of the current e-Sbírka text if the host is reachable; otherwise leave the `[OVĚŘIT]`. For a document dated 1. 1. 2027 or later, treat every paragraph number as unconfirmed.
 
 | Provision | Subject (as used in the documents) |
 |---|---|
@@ -29,6 +29,6 @@ wording with a web search of the current e-Sbírka text if the host is reachable
 | Vorel a kol. (2004) | method of assessing landscape character (Metodický postup posouzení vlivu záměru na krajinný ráz) |
 
 Red Lists: Grulich 2017 (vascular plants), Chobot & Němec 2017 (Červený seznam ohrožených druhů ČR: obratlovci) – citation form as used in the documents; verify the category of each species in the source.
-A provision quoted only by the authority's request (or by an earlier draft) is cited as such ("podle výzvy"/"podle
-dřívějšího konceptu") with `[OVĚŘIT]` until you have opened the source.
+A provision quoted only by the authority's request is cited as such ("podle výzvy") with `[OVĚŘIT]` until you have opened the source. A provision found only in an earlier draft or in a reference export
+is `[OVĚŘIT]` without that attribution: open the source or leave it out.
 Anything not in this list: search it, open the source, cite the exact provision and date, or write `[OVĚŘIT]`.

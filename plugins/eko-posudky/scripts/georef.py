@@ -99,6 +99,8 @@ def main():
         px = tuple(float(v) for v in left.strip().split(","))
         right = right.strip()
         if re.fullmatch(r"v\d+", right):
+            if int(right[1:]) >= len(verts):
+                ap.error(f"anchor {right} does not exist: the polygon has vertices v0..v{len(verts) - 1}")
             w = verts[int(right[1:])]
         else:
             w = tuple(float(v) for v in right.split(","))

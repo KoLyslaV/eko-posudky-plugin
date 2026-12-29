@@ -7,15 +7,25 @@ placeholders; every measure Ox that is referenced is defined (and vice versa);
 distances stated in the text equal the measured ones; verdict statements agree.
 Soft output: the list of [OVĚŘIT] points the biologist must resolve.
 
-Usage: check.py <case_dir>
+Usage: check.py <case_dir> [doc_id]
+Checks the version with contradiction marks (<doc>-s-rozpory.docx), then the version without them (<doc>-bez-rozporu.docx:
+no marks left, otherwise the same text, none of the rejected values) and the list of contradictions (rozpory.docx).
 """
 import json
 import re
 import yaml
 import sys
+import zipfile
 from pathlib import Path
 
 from docx import Document
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
+import contradictions as cx  # noqa: E402
+
+COMPETITOR = r"(?i)\bATI\W*FUSION\w*|\bFusion\w*|AQUA\W*TERRA\w*|aquaterra\w*|(?-i:\bATI\b)"
+INLINE_CONTRADICTIONS = True    # set to False to stop requiring an inline [OVĚŘIT: rozpor …] for every `contradictions` entry (invariant 2)
+DRAFT_MARKER = "k revizi autorizovanou osobou"      # the draft wording is a constant of the plugin, not a value taken from case.yaml
 
 SKIP = {"Identifikační údaje", "Obsah", "Seznam zkratek", "Údaje o zpracovateli", "Údaje o zpracovateli průzkumů", "Použité zdroje", "Přílohy",
         "Seznam obrázků", "Seznam tabulek"}
@@ -23,7 +33,7 @@ SKIP = {"Identifikační údaje", "Obsah", "Seznam zkratek", "Údaje o zpracovat
 
 def main(case: Path, doc_id: str | None = None) -> int:
     cfg = yaml.safe_load((case / "case.yaml").read_text(encoding="utf-8"))
-    doc = Document(str(case / "out" / (f"{doc_id}.docx" if doc_id else "posudek.docx")))
+    doc = Document(str(case / "out" / cx.variant_name(doc_id, "marked")))
     facts = json.loads((case / "work" / "facts.json").read_text(encoding="utf-8"))
     fpath = case / "work" / (f"fusion_{doc_id}/fusion.json" if doc_id else "fusion.json")
     # cases without a Fusion export of their own state the reference outline in case.yaml (documents.<id>.outline)
@@ -41,6 +51,8 @@ def main(case: Path, doc_id: str | None = None) -> int:
         want = [b["text"] for b in fus["blocks"] if b["type"] == "heading" and b["level"] <= 3 and b["text"] not in SKIP]
     else:
         want = []
+    if not outline and not want:
+        fails.append("no reference outline for this document (documents.<id>.outline is empty): create the case with `eko.py new-case --docs ...` or copy the headings from outlines.yaml")
     want += [w for w in (outline or []) if w not in want]   # case.yaml outline is always enforced, in addition to the Fusion list
     miss = [w for w in want if w not in ours_set]
     if miss:
@@ -60,7 +72,14 @@ def main(case: Path, doc_id: str | None = None) -> int:
             everything += [c.text for t in part.tables for r in t.rows for c in r.cells]
     cp = doc.core_properties
     everything += [cp.title or "", cp.author or "", cp.subject or "", cp.comments or "", cp.keywords or ""]
-    hit = re.findall(r"(?i)\bATI[\s\-]*FUSION\b|\bFusion\b|AQUA\s*TERRA(?:\s*INOVA)?|aquaterrainova", "\n".join(everything))
+    # footnotes, comments, header/footer parts, document properties and hyperlink targets are scanned in the raw package as well;
+    # the pattern also matches Czech inflection ("Fusionu", "ATI Fusionem") and spelling variants ("Aqua-Terra")
+    with zipfile.ZipFile(case / "out" / cx.variant_name(doc_id, "marked")) as zf:
+        for name in zf.namelist():
+            if re.match(r"word/(footnotes|endnotes|comments|header\d*|footer\d*)\.xml$|docProps/.*\.xml$|word/_rels/.*\.rels$", name):
+                raw = zf.read(name).decode("utf-8", "ignore")
+                everything.append(re.sub(r"<[^>]+>", " ", raw) if name.endswith(".xml") else raw)
+    hit = re.findall(COMPETITOR, "\n".join(everything))
     if hit:
         fails.append(f"the document names the competitor tool ({len(hit)}x, e.g. '{hit[0]}'): remove it and re-establish the data from a primary source or mark [OVĚŘIT]")
     # 3. unresolved placeholders
@@ -104,6 +123,8 @@ def main(case: Path, doc_id: str | None = None) -> int:
     flat = re.sub(r"\s+", " ", text)
     if dcfg_.get("status") and re.sub(r"\s+", " ", dcfg_["status"]) not in flat:
         fails.append(f"the draft-status line from case.yaml is not in the document (title page): '{dcfg_['status']}'")
+    if DRAFT_MARKER not in flat:
+        fails.append(f"the document does not carry the draft marker '{DRAFT_MARKER}' (title page): it is a draft for the authorised person")
     for t_ in doc.tables[:4]:            # title page / identification tables: a label without a value is a blank field
         for r_ in t_.rows:
             cells = [c.text.strip() for c in r_.cells]
@@ -112,6 +133,49 @@ def main(case: Path, doc_id: str | None = None) -> int:
     blank_unit = re.findall(r"\([^()\d]{0,40}\s{2,}(?:m|km|ha|m²|%)\)", text)      # "(výška  m)": the number was empty
     if blank_unit:
         fails.append(f"a number is missing before the unit in {len(blank_unit)} place(s), e.g. '{blank_unit[0]}'")
+    # 5c. contradictions (invariant 2). The version with marks carries one [OVĚŘIT: rozpor – A vs B] per entry in every document the entry
+    # concerns; the version without marks is the same text minus those marks and contains none of the rejected values; the list exists
+    # and every entry says why the contradiction arose and how to settle it.
+    items = cx.entries(cfg)
+    if INLINE_CONTRADICTIONS:
+        free = cx.markers(text)
+        for e in items:
+            if not cx.applies(e, doc_id):
+                continue
+            hit = next((m for m in free if cx.toks(e["title"]) & cx.toks(m)), None)
+            if hit is None:
+                fails.append(f"contradiction '{e['title']}' has no inline [OVĚŘIT: rozpor – …] in this document: put it where the text uses one of the values, "
+                             f"or limit the entry to the documents it concerns (docs: [bp], [] when no text uses either value)")
+            else:
+                free.remove(hit)
+        clean_p = case / "out" / cx.variant_name(doc_id, "clean")
+        if not clean_p.exists():
+            fails.append(f"the version without contradiction marks is missing ({clean_p.name}): run `build` (it writes both versions)")
+        else:
+            cdoc = Document(str(clean_p))
+
+            def lines(d):
+                got = [re.sub(r"\s+", " ", cx.strip_marks(p.text)).strip() for p in d.paragraphs]
+                got += [re.sub(r"\s+", " ", cx.strip_marks(c.text)).strip() for t in d.tables for r in t.rows for c in r.cells]
+                return [re.sub(r"[\s.…]*\d+$", "", g) for g in got if g]       # page numbers of the contents lists differ between versions
+            ctext = "\n".join(lines(cdoc))
+            raw_c = "\n".join(p.text for p in cdoc.paragraphs) + "\n".join(c.text for t in cdoc.tables for r in t.rows for c in r.cells)
+            if cx.markers(raw_c):
+                fails.append(f"{clean_p.name} still carries contradiction marks")
+            a, b = lines(doc), lines(cdoc)
+            if a != b:
+                diff = [(x, y) for x, y in zip(a, b) if x != y][:2] or [("(different number of lines)", f"{len(a)} vs {len(b)}")]
+                fails.append(f"{clean_p.name} differs from the marked version beyond the marks, e.g. '{diff[0][0][:80]}' vs '{diff[0][1][:80]}': rebuild both")
+            flat_c = re.sub(r"\s+", " ", raw_c)
+            for e in items:
+                for bad in (e.get("not_in_text") or []) if cx.applies(e, doc_id) else []:
+                    if re.search(r"(?<![\d,])" + re.escape(re.sub(r"\s+", " ", str(bad))), flat_c):    # "46 m" does not match "4,46 m"
+                        fails.append(f"the version without marks still contains '{bad}' (rejected value of '{e['title']}'): the text must carry one value")
+        for e in items:
+            if cx.missing_fields(e):
+                fails.append(f"contradiction '{e['title']}' lacks {', '.join(cx.missing_fields(e))} (needed for the list of contradictions)")
+        if items and not (case / "out" / "rozpory.docx").exists():
+            fails.append("the list of contradictions is missing (out/rozpory.docx): run `build` or `eko.py rozpory <case>`")
     # 6. every figure and table cross reference in the text resolved (build_docx raises otherwise); images present
     if not len(doc.inline_shapes):
         fails.append("document has no images (maps, photographs)")
@@ -130,9 +194,9 @@ def main(case: Path, doc_id: str | None = None) -> int:
              "## 1. Points marked [OVĚŘIT] in the text\n"] + [f"- {v}" for v in dict.fromkeys(verify)]
     notes += ["", "## 2. Legal citations to confirm against the current wording\n",
               "ZOPK (114/1992 Sb.) is amended repeatedly (most recently in connection with the single environmental opinion, "
-              "zákon č. 148/2023 Sb.). e-Sbírka is not reachable from the cloud, so paragraph numbers were taken from the "
-              "wording used by the earlier documents and checked against secondary sources only (§ 5a birds, § 9 replacement "
-              "planting, § 46 protection zone of memorial trees). Cited: " + ", ".join(paras_cited) + ".", ""]
+              "zákon č. 148/2023 Sb.; changes of the exemption grounds are announced from 1. 1. 2027). Confirm every paragraph number "
+              "below against the current wording in e-Sbírka before signature; the plugin takes them from its own list "
+              "(legal-basis.md) or from the sources the author opened. Cited: " + ", ".join(paras_cited) + ".", ""]
     notes += [(case / "work" / "gaps.md").read_text(encoding="utf-8").replace("# Analysis gaps and contradictions", "## 3. Analysis gaps and contradictions")]
     (case / "out" / (f"review-notes-{doc_id}.md" if doc_id else "review-notes.md")).write_text("\n".join(notes), encoding="utf-8")
     if fails:

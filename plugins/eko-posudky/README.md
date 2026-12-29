@@ -47,8 +47,11 @@ s podklady. Claude se zeptá jen na to, co v podkladech nenajde (parcely, výšk
 vaše identifikační údaje – ty se uloží jednou). Případ vzniká ve složce `<případ>/` (podklady `inputs/`, pracovní
 data `work/`, kapitoly `content/`, výstup `out/`).
 
-Výstup: `out/<dokument>.docx` (+ `.pdf`) a `out/review-notes-<dokument>.md` – seznam bodů `[OVĚŘIT]`, rozporů mezi
-zdroji a chybějících podkladů, které musí vyřešit biolog.
+Výstup: každý dokument ve dvou verzích – `out/<dokument>-s-rozpory.pdf` (rozpory mezi podklady jsou označeny přímo v textu
+jako `[OVĚŘIT: rozpor – …]`) a `out/<dokument>-bez-rozporu.pdf` (stejný text bez těchto značek, s variantou, která je podle
+zpracovatele pravděpodobnější; k tomu i DOCX) – a `out/rozpory.pdf`, seznam rozporů: co říkají zdroje, kterou hodnotu text
+používá a proč, proč rozpor vznikl a jak ho vyřešit (koho se zeptat, kde informaci získat). Dále `out/review-notes-<dokument>.md`
+s body `[OVĚŘIT]` a chybějícími podklady.
 
 ## Omezení – co plugin nedělá
 
@@ -60,7 +63,8 @@ zdroji a chybějících podkladů, které musí vyřešit biolog.
 
 ## Obsah
 
-- `skills/posudek/` – postup a odborná pravidla (SKILL.md, `references/`)
+- `skills/posudek/` – postup a odborná pravidla (`SKILL.md` s neměnnými pravidly a fázemi, `references/` se čtou po fázích a podle typu dokumentu)
+- `agents/posudek-reviewer.md` – nezávislý kontrolor: před předáním znovu přečte kapitoly proti datům (jen čte a hlásí, nic neupravuje)
 - `scripts/eko.py` – jediný vstup pro všechny deterministické kroky (`doctor`, `profile`, `new-case`, `collect`,
   `proximity`, `analyze`, `build`, `check`)
 - `scripts/collect/` – sběr dat (AOPK, ČÚZK, ČHMÚ, GBIF), `analyze_base.py`, `build_docx.py`, `check.py`

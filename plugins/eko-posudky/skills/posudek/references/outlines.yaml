@@ -1,5 +1,5 @@
 # Required headings per document type (copied into case.yaml documents.<id>.outline by `eko.py new-case --docs`).
-# Same numbering and titles as the ATI Fusion exports; `check` compares the built document with this list.
+# Same numbering and titles as the reference exports biologists know; this file is the only list of required headings; `check` compares the built document with it.
 bp:
   kind: Biologické posouzení
   outline:

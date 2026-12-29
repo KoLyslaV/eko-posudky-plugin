@@ -14,8 +14,9 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py proximity <case_dir> [footprint.geojson] [radius_m]
   eko.py media <docx> <out_dir>                    extract photographs of an earlier document in order, with captions (media.json)
   eko.py analyze <case_dir>
-  eko.py build <case_dir> [doc_id]
+  eko.py build <case_dir> [doc_id]               both versions of the document (with / without contradiction marks) and the list of contradictions
   eko.py check <case_dir> [doc_id]
+  eko.py rozpory <case_dir>                      the list of contradictions only (out/rozpory.docx/pdf)
 """
 import json
 import os
@@ -125,6 +126,10 @@ def new_case(argv):
     docs = argv[argv.index("--docs") + 1].split(",") if "--docs" in argv else []
     if docs:        # documents.<id> with the required outline of each type (bp, kr, par67)
         types = yaml.safe_load((ROOT / "skills/posudek/references/outlines.yaml").read_text(encoding="utf-8"))
+        unknown = [d for d in docs if d not in types]
+        if unknown:
+            sys.exit(f"[eko] new-case: unknown document type {', '.join(unknown)}; available: {', '.join(types)} "
+                     "(posudek ptáků a netopýrů has no verified outline yet: use bp or ask the biologist for a sample structure)")
         block = {d: {"kind": types[d]["kind"], "subject": name, "short": f"{name} – {d.upper()}", "date": "", "status": "Pracovní verze k revizi autorizovanou osobou",
                      "outline": types[d]["outline"]} for d in docs}
         head, _, rest = tpl.partition("documents:")
@@ -287,6 +292,8 @@ def main():
         return run_script("collect/docx_media.py", *args)
     if cmd == "analyze":
         return run_script("analyze_base.py", args[0])
+    if cmd == "rozpory":        # eko.py rozpory <case_dir>: the list of contradictions only (build also writes it)
+        return run_script("contradictions.py", *args)
     if cmd in ("build", "check"):
         return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)
     print(f"unknown command {cmd}\n{__doc__}")

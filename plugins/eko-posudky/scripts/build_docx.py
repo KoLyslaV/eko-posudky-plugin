@@ -25,6 +25,9 @@ import tempfile
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
+import contradictions  # noqa: E402
 from docx import Document
 from docx.enum.section import WD_ORIENT  # noqa: F401
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -322,18 +325,20 @@ def add_toc_block(doc, instr, entries, style):
 
 
 # ------------------------------------------------------------------ main build
-def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
+def build(case: Path, pages: dict | None = None, doc_id: str | None = None, variant: str = "marked"):
     cfg = yaml.safe_load((case / "case.yaml").read_text(encoding="utf-8"))
     # one case can hold several documents (case.yaml: documents.<id>); they share facts, tables and figures
     dcfg = {**cfg.get("document", {}), **(cfg.get("documents", {}).get(doc_id, {}) if doc_id else {})}
     content_dir = case / "content" / doc_id if doc_id else case / "content"
-    out_name = f"{doc_id}.docx" if doc_id else "posudek.docx"
+    out_name = contradictions.variant_name(doc_id, variant)
     facts = json.loads((case / "work" / "facts.json").read_text(encoding="utf-8"))
     snips = json.loads((case / "work" / "snippets.json").read_text(encoding="utf-8"))
     figs = json.loads((case / "work" / "figures.json").read_text(encoding="utf-8"))
     pages = pages or {}
     raw = "\n\n".join(render_template(p.read_text(encoding="utf-8"), facts, snips)
                       for p in sorted(content_dir.glob("*.md")))
+    if variant == "clean":      # the version without contradiction marks: same text, the value the author finds more probable stays
+        raw = contradictions.strip_marks(raw)
     blocks = parse_blocks(raw)
 
     # numbering by order of appearance
@@ -352,7 +357,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
             def f(m):
                 if m.group(1) not in table:
                     raise SystemExit(f"unknown {kind} key '{m.group(1)}' in the text (figures: {sorted(figs)[:12]}...; tables: {sorted(tab_no)}); "
-                                     f"figure keys are listed in work/figures.json, a table key is the {{#id}} of its 'Tabulka:' caption")
+                                     f"figure keys are listed in work/figures.json, a table key is the {{#id}} of its 'Tabulka:' caption; "
+                                     f"a {{fig:key}} also needs the figure placed in the text with a line 'Obrázek: key'")
                 return str(table[m.group(1)])
             return f
         t = re.sub(r"\{fig:([\w-]+)\}", one("figure", fig_no), t)
@@ -625,20 +631,19 @@ def theme_key(case: Path, doc_id: str | None):
     return None if key in ("none", "plain", "") else key
 
 
-def main(case: Path, doc_id: str | None = None):
-    out, meta = build(case, None, doc_id)         # pass 1: layout without page numbers
+def build_variant(case: Path, doc_id: str | None, variant: str):
+    out, meta = build(case, None, doc_id, variant)         # pass 1: layout without page numbers
     if soffice_bin() is None or not all(__import__("shutil").which(x) for x in ("pdftotext", "pdfinfo")):
         print(f"built {out.name}; LibreOffice or poppler (pdftotext) not found: no PDF and no cached page numbers "
               "(open the DOCX in Word and press F9 to fill the table of contents)")
         return
     pdf = to_pdf(out)
     pages = read_pages(pdf, meta)
-    out, meta = build(case, pages, doc_id)        # pass 2: cached page numbers
+    out, meta = build(case, pages, doc_id, variant)        # pass 2: cached page numbers
     pdf = to_pdf(out)
     missing = [w for w in [h[1] for h in meta["headings"]] + meta["captions"] if w not in pages]
     theme = theme_key(case, doc_id)
     if theme:                                       # own visual theme, then refresh the cached page numbers from the themed PDF
-        sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
         import themes
         themes.apply(out, out, theme)
         themes.fix_toc_pages(out, out)
@@ -646,6 +651,13 @@ def main(case: Path, doc_id: str | None = None):
     print(f"built {out.name} (theme {theme or 'plain'}); pdf {pdf.name}; page numbers found {len(pages)}, missing {len(missing)}")
     for m in missing[:8]:
         print("  no page for:", m)
+
+
+def main(case: Path, doc_id: str | None = None):
+    """Both versions of the document (with and without contradiction marks) and the case-wide list of contradictions."""
+    for variant in ("marked", "clean"):
+        build_variant(case, doc_id, variant)
+    contradictions.build_list(case)
 
 
 if __name__ == "__main__":

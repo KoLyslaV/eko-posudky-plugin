@@ -38,6 +38,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
+import contradictions  # noqa: E402
 
 DIRS = {"S": "sever", "SV": "severovýchod", "V": "východ", "JV": "jihovýchod", "J": "jih", "JZ": "jihozápad",
         "Z": "západ", "SZ": "severozápad", "–": "na ploše", "-": "na ploše", None: "na ploše"}
@@ -383,7 +384,7 @@ def main(case: Path):
         lines += ["## Chapters ATI Fusion left empty (expert content the synthesis must supply)\n"]
         for d_, hs in fusion_empty.items():
             lines += [f"### {d_}\n"] + [f"- {h}" for h in hs] + [""]
-    lines += ["## Contradictions between sources (flag for the biologist, do not resolve)\n"] + [f"- **{a}** – {b}" for a, b in (cfg.get("contradictions") or [])]
+    lines += ["## Contradictions between sources (flag for the biologist, do not resolve)\n"] + [f"- **{c['title']}** – {c['sources']}" + (f" Text uses: {c['used']}." if c.get("used") else "") for c in contradictions.entries(cfg)]
     lines += ["", "## Missing inputs and analysis notes (cannot be derived; owner or biologist must supply)\n"] + [f"- {g}" for g in gaps]
     (work / "gaps.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (work / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -402,7 +403,7 @@ def load_ndop(files, gaps):
     Record files are aggregated per species (count, last date, union of categories). A species that has a summary row keeps
     the summary values. Taxa that carry only invasive-species list codes (BL, GL, WL) or no category are not 'significant'."""
     def dt(x):
-        m = re.fullmatch(r"\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\s*", x or "")
+        m = re.match(r"\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\b", x or "")   # portal dates may carry a time ("20.5.2026 11:02")
         return (int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
     summary, agg, n_records = {}, {}, 0
     for f in files:
@@ -420,7 +421,7 @@ def load_ndop(files, gaps):
             a = agg.setdefault(r["latin"], {"latin": r["latin"], "cesky": r.get("cesky", ""), "cats": set(), "n": 0, "last": None, "lasts": ""})
             a["n"] += 1
             a["cats"].update(c.strip() for c in (r.get("kategorie") or "").split(",") if c.strip())
-            d = dt(r.get("do") or r.get("od"))
+            d = dt(r.get("od") or r.get("do"))   # the portal dates a finding by the start of its interval ("od"); interval ends would shift 11 of 52 species in a real NDOP export
             if d and (a["last"] is None or d > a["last"]):
                 a["last"], a["lasts"] = d, f"{d[2]}. {d[1]}. {d[0]}"
     out = dict(summary)
