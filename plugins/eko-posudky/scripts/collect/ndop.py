@@ -66,6 +66,14 @@ def logged_in(page):
     return 'Nepřihlášený' not in page.inner_text('body')
 
 
+def sso_refresh(page):
+    """Přihlašovací stránka ISOP s platným přihlášením (cookie login.nature.cz) uživatele rovnou přesměruje zpět do portálu
+    a vydá novou relaci portálu; bez toho by uložená relace portálu mohla být na serveru už neplatná."""
+    _goto(page, LOGIN_URL)
+    page.wait_for_timeout(6000)
+    return 'login.nature.cz' not in page.url and logged_in(page)
+
+
 def accept_license(page):
     _goto(page, 'https://portal23.nature.cz/nd/find.php')
     if page.locator('#searchButton').count():           # licenční ujednání
@@ -147,6 +155,19 @@ def parse(td):
             'do': td[7], 'autor': td[8]}
 
 
+def headless_ua(ctx):
+    """Bezokenní prohlížeč se jinak hlásí jako „HeadlessChrome“; portál ho pak může brát jinak než okno."""
+    try:
+        pg = ctx.pages[0] if ctx.pages else ctx.new_page()
+        ua = pg.evaluate('navigator.userAgent')
+        if 'Headless' in ua:
+            ctx.set_extra_http_headers({'User-Agent': ua.replace('HeadlessChrome', 'Chrome')})
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def restore_session(ctx, path):
     """Cookies bez data vypršení (session cookies) Chromium po zavření prohlížeče zahodí, proto se přihlášení ukládá zvlášť."""
     try:
@@ -154,8 +175,10 @@ def restore_session(ctx, path):
             cookies = json.load(f).get('cookies', [])
         if cookies:
             ctx.add_cookies(cookies)
-    except (OSError, ValueError):
-        pass
+        return len(cookies)
+    except (OSError, ValueError) as e:
+        print('NDOP: uložené přihlášení nelze načíst (%s)' % type(e).__name__)
+        return 0
 
 
 def save_session(ctx, path):
@@ -209,14 +232,22 @@ def main():
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         _routes(page)
         state = a.profile.rstrip('/\\') + '-session.json'
-        restore_session(ctx, state)
+        if headless_ua(ctx):
+            pass
+        n = restore_session(ctx, state)
+        print('NDOP: obnoveno cookies z předchozího přihlášení: %d' % n, flush=True)
         try:
             if a.login:
                 login_interactive(page)
-            elif not logged_in(page):
+            elif not logged_in(page) and not sso_refresh(page):
                 if user and pwd:
                     login_with_password(page, user, pwd)
                 else:
+                    try:                                    # jen názvy domén a počty, nikdy hodnoty cookies
+                        from collections import Counter
+                        print('NDOP: diagnostika – adresa %s, cookies podle domén: %s' % (page.url.split('?')[0], dict(Counter(c['domain'] for c in ctx.cookies()))))
+                    except Exception:
+                        pass
                     ctx.close()
                     print('NDOP: nejsem přihlášena do ISOP. Spusťte jednou `eko.py ndop <případ> --login` a přihlaste se v okně, '
                           'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.')
