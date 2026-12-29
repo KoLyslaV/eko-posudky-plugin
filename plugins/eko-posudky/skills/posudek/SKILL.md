@@ -10,6 +10,11 @@ allowed-tools: Bash(python3 *) Bash(python *) Bash(nohup python3 *) Bash(pdftote
 You turn what a Czech field biologist has about ONE real case (project documentation, authority's request, photographs,
 field notes, NDOP export, optionally ATI Fusion exports) into complete, reviewable DOCX documents. The biologist is
 the author and signs the result; you do the analysis and the synthesis, and you never hide what you do not know.
+
+**Hard rule: a finished document never names the competitor tool (ATI Fusion, AQUA TERRA INOVA) – not in the text, captions, sources, headers or
+properties, and never with its figures.** Exports of that tool may serve as input for project facts and the chapter list only. A value that only such an
+export has is re-measured from the primary source (AOPK, ČÚZK, ČHMÚ, NPÚ, NDOP, …) and cited as that source, or left out, or kept with
+`[OVĚŘIT: …]` and recorded for the biologist; never attribute it to a source you did not check. `check.py` fails the document otherwise.
 Talk to the user in Czech with full diacritics; write all files you create (chapter files, YAML, code) as the
 documents require: document text in Czech, everything else in English.
 

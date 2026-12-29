@@ -36,7 +36,8 @@ obvious, what `analyze` produces from them, and the markup the chapter files use
           "Triturus cristatus": {fit: possible, relation: "one sentence: why the species could or could not use the plot"}
   `fit` is `yes`, `possible` or `no`. A protected NDOP species without a `relation` entry is reported as a gap.
 - `fusion` – `{doc_id: "inputs/fusion/export.docx"}`: the export is parsed; its empty chapters are listed in
-  `gaps.md` (these are the chapters you must write) and its figures become `{doc_id}_{n}` figure keys.
+  `gaps.md` (these are the chapters you must write). Its figures and numbers are not reused.
+- `documents.<id>.theme` (or `document.theme`) – visual theme applied after the build: `herbar` (default), `zapisnik`, `mapa` or `none`.
 - `drawings` – PDF pages from the PD turned into figures. `figures` – any other image under `inputs/`.
 - `kr` – `height_m` (ridge height used for visibility), `viewpoints` (rows `{id, label, ref: <feature id>, type}`).
 - `parcely_role` – what the PD does on each parcel (column in `tab_parcely`).
@@ -82,7 +83,7 @@ radius_m, layers{biotopy, biotopy_natural, toky, vod_plochy, mokrady, les}}` (ro
 Snippets (Markdown pipe tables, embed with a caption line above): `tab_parcely`, `tab_uses`, `tab_zajmy`, `tab_biotopy`,
 `tab_flora`, `tab_fauna`, `tab_dreviny`, `tab_stromy`, `tab_objekty`, `tab_vyzva`, `tab_occurrence`,
 `tab_occurrence_other`/`tab_occurrence_close`, `tab_relief`, `tab_vis_pasma`, `tab_znaky`, `tab_pohledy`. Figures: `lokalizace`,
-`ortofoto`, `chranena_uzemi`, `viditelnost`, your photo/drawing keys, `{doc}_{n}` Fusion figures.
+`ortofoto`, `chranena_uzemi`, `viditelnost`, `biotopy`, `uses`, `pozemky`, `kultura` (own maps from `inputs/maps`), your photo/drawing keys.
 
 ## Chapter markup
 

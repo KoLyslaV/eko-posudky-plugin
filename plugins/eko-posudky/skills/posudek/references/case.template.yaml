@@ -29,6 +29,7 @@ documents:                 # one entry per document to produce (see references/d
     short: "__NAME__"                 # running header
     date: ""                          # e.g. "prosinec 2026"
     status: "Pracovní verze k revizi autorizovanou osobou"
+    theme: herbar                     # visual theme: herbar (default) | zapisnik | mapa | none
     outline: []                       # headings the document must contain (check.py); filled from the document type
 
 flora: []                  # [český název, latinsky, status (KO/SO/O/invazní/-), poznámka]

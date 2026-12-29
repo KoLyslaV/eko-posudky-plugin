@@ -7,8 +7,8 @@
 
 1. `EKO doctor` – Python packages, LibreOffice (PDF and page numbers in the table of contents), poppler, network
    hosts. Missing LibreOffice/poppler only means no PDF and a table of contents that Word must refresh (F9).
-   Blocked hosts (typically `mapy.geology.cz`, `*.npu.cz`): note them; the affected chapters use the ATI Fusion
-   export or are marked `[OVĚŘIT]`, never invented.
+   Blocked hosts (typically `mapy.geology.cz`, `*.npu.cz`): note them; the affected chapters are marked
+   `[OVĚŘIT]` (the layer could not be queried), never filled from another tool's export and never invented.
 2. Author profile (identity printed on the title page): `EKO profile` shows it; if missing, ask the user for
    name, address, IČO and authorisation (number of the § 67 decision) and save it with
    `EKO profile --jmeno "..." --adresa "..." --ico "..." --autorizace "..."`. It is stored once in
@@ -43,7 +43,9 @@ in the text field. Unknown stays empty and becomes a line in `known_gaps`. Decid
 na krajinný ráz", "hodnocení podle § 67"). One case can hold several documents that share one analysis.
 
 Compare the numbers of an ATI Fusion export with your own data (NDOP query, ÚSES distance, forest edge, visibility,
-field dates, investor name): Fusion's filled chapters are not reused as text, they are a second source to compare with.
+field dates, investor name): its filled chapters are not reused as text, figures or numbers. The document carries your own measurement
+and its primary source; the difference goes to `contradictions` (review notes only). A number you cannot re-measure is left out or
+marked `[OVĚŘIT]`.
 Compare sources while you read (dates of the visit, investor name, distances, heights, areas, protection
 zones, the numbers in the authority's request versus the drawings): every disagreement goes to `contradictions`.
 

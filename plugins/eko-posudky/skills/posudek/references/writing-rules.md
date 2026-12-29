@@ -27,9 +27,9 @@ that contradict each other on dates, scope and verdict).
    (control survey) – and to the sentence on the exemption: needed only if the control survey finds a protected species.
 3. **Distances** are measured and quoted with the reference ("od hranice pozemků" / "od obrysu stavby"). One value per
    fact across the whole document and across sister documents; `checks.distances` enforces the important ones.
-4. **Contradictions** between sources (Fusion vs. own query, PD vs. law, drawing vs. text, visit dates): choose the
+4. **Contradictions** between sources (reference export vs. own query, PD vs. law, drawing vs. text, visit dates): choose the
    value with the better source, write the text with it, and put the conflict in `contradictions` – it reaches the
-   biologist in the review notes. Do not hide it and do not average it.
+   biologist in the review notes, never the document: the text does not say "the export states …" and never names the other tool. Do not hide it and do not average it.
 5. **Authority text** (request, decision conditions) is quoted or paraphrased exactly with its file number and date; a
    requirement is never "answered" by a chapter that does not contain the answer. If the original was not available
    but a later document quotes it, say so with `[OVĚŘIT: originál]`.

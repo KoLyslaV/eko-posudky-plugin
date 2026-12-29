@@ -3,7 +3,7 @@
 
 Vše v S-JTSK (EPSG:5514), vzdálenosti v metrech. Zdroje se volají přímo přes
 ArcGIS REST / otevřená data – žádné API klíče. Potřebné domény viz SKILL.md
-(sekce 25). Výsledky ověřeny proti exportům ATI FUSION.
+(sekce 25).
 """
 import json
 import math
