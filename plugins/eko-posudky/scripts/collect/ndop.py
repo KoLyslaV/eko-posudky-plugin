@@ -22,6 +22,7 @@ Závislosti: playwright; prohlížeč Chrome nebo Edge (jinak se stáhne Chromiu
 """
 import argparse
 import csv
+import json
 import datetime as dt
 import os
 import re
@@ -146,6 +147,26 @@ def parse(td):
             'do': td[7], 'autor': td[8]}
 
 
+def restore_session(ctx, path):
+    """Cookies bez data vypršení (session cookies) Chromium po zavření prohlížeče zahodí, proto se přihlášení ukládá zvlášť."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            cookies = json.load(f).get('cookies', [])
+        if cookies:
+            ctx.add_cookies(cookies)
+    except (OSError, ValueError):
+        pass
+
+
+def save_session(ctx, path):
+    """Uloží cookies přihlášení pro příští běh; soubor je stejně citlivý jako heslo k relaci – jen pro uživatele, nikdy do gitu ani do logu."""
+    try:
+        ctx.storage_state(path=path)
+        os.chmod(path, 0o600)
+    except Exception:
+        pass
+
+
 def launch(pw, profile, headless=True):
     """Trvalý profil prohlížeče: nainstalovaný Chrome, nebo Edge, jinak Chromium od Playwrightu (stáhne se jednou)."""
     base = {'user_data_dir': profile, 'headless': headless, 'viewport': {'width': 1500, 'height': 1100}}
@@ -187,6 +208,8 @@ def main():
         ctx = launch(pw, a.profile, headless=not a.login)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         _routes(page)
+        state = a.profile.rstrip('/\\') + '-session.json'
+        restore_session(ctx, state)
         try:
             if a.login:
                 login_interactive(page)
@@ -199,6 +222,7 @@ def main():
                           'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.')
                     sys.exit(4)
             accept_license(page)
+            save_session(ctx, state)
         except RuntimeError as e:
             ctx.close()
             print('NDOP:', e)
