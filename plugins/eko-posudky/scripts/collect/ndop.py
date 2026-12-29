@@ -1,19 +1,24 @@
 # -*- coding: utf-8 -*-
 """Výpis Nálezové databáze ochrany přírody (NDOP, AOPK ČR) pro katastrální území.
 
-Použití:
-  export NDOP_USER='uzivatel' NDOP_PASS='heslo'      # účet ISOP (portal23.nature.cz)
-  python3 ndop.py --ku "Název k. ú." --od 2016 --out vystup/
-  python3 ndop.py --ku "Název k. ú." --ku "Jiné k. ú." --od 2016 --out vystup/
+Spouští se přes `eko.py ndop <případ>`; sama o sobě:
+  python3 ndop.py --ku "Název k. ú." [--ku "Jiné k. ú."] --od 2016 --out inputs/occurrence --profile ~/.eko-posudky/ndop-profile [--login]
+
+Přihlášení (uživatelské jméno a heslo ISOP skript NIKDY neukládá ani nevypisuje):
+  1. jednou `--login`: otevře se okno prohlížeče, uživatel se do ISOP přihlásí sám (zaškrtnout „Trvale přihlásit“);
+     přihlášení zůstane v samostatném profilu prohlížeče (--profile). Další běhy jsou bez okna.
+  2. bez dohledu: proměnné prostředí NDOP_USER a NDOP_PASS (účet ISOP); jen pro tento proces.
+Bez přihlášení skript skončí s kódem 4 a posudek jde dál bez exportu (viz workflow.md).
 
 Výstup do --out:
-  ndop_vse.csv        všechny pozitivní nálezy (ID, druh, lokalizace, datum, autor)
+  ndop_vse.csv        všechny pozitivní nálezy (ID, druh, lokalizace, datum, autor, kategorie)
   ndop_vyznamne.csv   druhy s kategorií vyhl. 395/1992 (KO/SO/O) nebo Červeného seznamu
   ndop.md             tabulka významných druhů pro posudek + souhrn a nepůvodní druhy
 Kategorie se zjišťují samostatnými dotazy NDOP pro každou kategorii (KO, SO, O, CR, EN, VU, NT).
-Přístupová práva účtu určují, co NDOP vrátí (citlivé druhy vyžadují vyšší oprávnění) –
-chybějící záznam tedy neznamená absenci druhu.
-Závislosti: playwright (Chromium). Nevyžaduje přístup na code.jquery.com (knihovny jsou ve vendor/).
+Přístupová práva účtu určují, co NDOP vrátí (veřejný přístup neobsahuje zvláště chráněné druhy a vyšší kategorie ohrožení,
+plný přístup mají autorizované osoby na základě smlouvy s AOPK ČR) – chybějící záznam tedy neznamená absenci druhu.
+Licence dat: CC BY-SA 4.0, citovat podle Citačních pravidel ND OP.
+Závislosti: playwright; prohlížeč Chrome nebo Edge (jinak se stáhne Chromium).
 """
 import argparse
 import csv
@@ -31,6 +36,8 @@ NEPUV = [('BL', 'rfBL'), ('GL', 'rfGL'), ('WL', 'rfWL')]
 
 def _routes(page):
     vend = os.path.join(HERE, 'vendor')
+    if not os.path.isdir(vend):       # jQuery z CDN je dostupné na běžné síti; lokální kopie jen pro sítě, které CDN blokují
+        return
     page.route('**/code.jquery.com/jquery-1.12.4.min.js', lambda r: r.fulfill(
         content_type='application/javascript', path=os.path.join(vend, 'jquery-1.12.4.min.js')))
     page.route('**/code.jquery.com/ui/1.12.1/jquery-ui.min.js', lambda r: r.fulfill(
@@ -50,18 +57,48 @@ def _goto(page, url, n=4):
     raise RuntimeError('NDOP nedostupná: ' + url)
 
 
-def login(page, user, pwd):
-    _goto(page, 'https://login.nature.cz/login.php?appid=59')
-    page.locator('input[type=text]:visible').first.fill(user)
-    page.locator('input[type=password]:visible').first.fill(pwd)
-    page.keyboard.press('Enter')
-    page.wait_for_timeout(6000)
-    if 'Nepřihlášený' in page.inner_text('body'):
-        raise RuntimeError('Přihlášení do ISOP se nezdařilo')
+LOGIN_URL = 'https://login.nature.cz/login.php?appid=59'
+
+
+def logged_in(page):
+    _goto(page, 'https://portal23.nature.cz/nd')
+    return 'Nepřihlášený' not in page.inner_text('body')
+
+
+def accept_license(page):
     _goto(page, 'https://portal23.nature.cz/nd/find.php')
     if page.locator('#searchButton').count():           # licenční ujednání
         page.locator('#searchButton').click()
         page.wait_for_timeout(5000)
+
+
+def login_with_password(page, user, pwd):
+    _goto(page, LOGIN_URL)
+    page.locator('input[type=text]:visible').first.fill(user)
+    page.locator('input[type=password]:visible').first.fill(pwd)
+    page.keyboard.press('Enter')
+    page.wait_for_timeout(6000)
+    if not logged_in(page):
+        raise RuntimeError('Přihlášení do ISOP se nezdařilo')
+
+
+def login_interactive(page, wait_s=300):
+    """Okno prohlížeče je viditelné; uživatel zadá jméno a heslo přímo na stránce ISOP, skript jen čeká."""
+    _goto(page, LOGIN_URL)
+    print('Přihlaste se v otevřeném okně prohlížeče (nejlépe se zaškrtnutím „Trvale přihlásit“). Čekám až %d s ...' % wait_s, flush=True)
+    for _ in range(wait_s // 3):
+        page.wait_for_timeout(3000)
+        try:
+            if 'login.nature.cz' not in page.url:
+                break
+        except Exception:
+            raise RuntimeError('Okno prohlížeče bylo zavřeno před přihlášením')
+    if not logged_in(page):
+        raise RuntimeError('Přihlášení do ISOP se nezdařilo nebo vypršel čas')
+
+
+class LoginNeeded(RuntimeError):
+    pass
 
 
 def query(page, ku_list, od, checks=()):
@@ -109,26 +146,63 @@ def parse(td):
             'do': td[7], 'autor': td[8]}
 
 
+def launch(pw, profile, headless=True):
+    """Trvalý profil prohlížeče: nainstalovaný Chrome, nebo Edge, jinak Chromium od Playwrightu (stáhne se jednou)."""
+    base = {'user_data_dir': profile, 'headless': headless, 'viewport': {'width': 1500, 'height': 1100}}
+    if os.environ.get('HTTPS_PROXY'):
+        base['proxy'] = {'server': os.environ['HTTPS_PROXY']}
+    exe = '/opt/pw-browsers/chromium'
+    tries = [{'executable_path': exe}] if os.path.exists(exe) else [{'channel': 'chrome'}, {'channel': 'msedge'}, {}]
+    last = None
+    for extra in tries + [None]:
+        if extra is None:                                   # nic nenalezeno: stáhnout Chromium a zkusit ještě jednou
+            import subprocess
+            print('Stahuji prohlížeč Chromium (jednorázově) ...', flush=True)
+            subprocess.run([sys.executable, '-m', 'playwright', 'install', 'chromium'], check=False)
+            extra = {}
+        try:
+            return pw.chromium.launch_persistent_context(**base, **extra)
+        except Exception as e:                              # prohlížeč není nainstalován
+            last = e
+    raise RuntimeError('Nepodařilo se spustit prohlížeč: %s' % str(last)[:200])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--ku', action='append', required=True, help='název k. ú. přesně jako v NDOP')
     ap.add_argument('--od', type=int, default=dt.date.today().year - 10)
     ap.add_argument('--out', default='vystup_ndop')
+    ap.add_argument('--profile', default=os.path.join(os.path.expanduser('~'), '.eko-posudky', 'ndop-profile'),
+                    help='samostatný profil prohlížeče, kde zůstává přihlášení do ISOP')
+    ap.add_argument('--login', action='store_true', help='otevřít okno a nechat uživatele přihlásit se (jednou)')
     a = ap.parse_args()
     user, pwd = os.environ.get('NDOP_USER'), os.environ.get('NDOP_PASS')
-    if not user or not pwd:
-        sys.exit('Nastavte NDOP_USER a NDOP_PASS (účet ISOP).')
     os.makedirs(a.out, exist_ok=True)
-    from playwright.sync_api import sync_playwright
+    os.makedirs(a.profile, exist_ok=True)
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sys.exit('Chybí balíček playwright (python -m pip install playwright); přes eko.py ndop se doinstaluje sám.')
     with sync_playwright() as pw:
-        kw = {'proxy': {'server': os.environ['HTTPS_PROXY']}} if os.environ.get('HTTPS_PROXY') else {}
-        exe = '/opt/pw-browsers/chromium'
-        if os.path.exists(exe):
-            kw['executable_path'] = exe
-        b = pw.chromium.launch(**kw)
-        page = b.new_context(viewport={'width': 1500, 'height': 1100}).new_page()
+        ctx = launch(pw, a.profile, headless=not a.login)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
         _routes(page)
-        login(page, user, pwd)
+        try:
+            if a.login:
+                login_interactive(page)
+            elif not logged_in(page):
+                if user and pwd:
+                    login_with_password(page, user, pwd)
+                else:
+                    ctx.close()
+                    print('NDOP: nejsem přihlášena do ISOP. Spusťte jednou `eko.py ndop <případ> --login` a přihlaste se v okně, '
+                          'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.')
+                    sys.exit(4)
+            accept_license(page)
+        except RuntimeError as e:
+            ctx.close()
+            print('NDOP:', e)
+            sys.exit(5)
         total, rows = query(page, a.ku, a.od)
         print(f'NDOP: {total} pozitivních nálezů od {a.od} ({", ".join(a.ku)})')
         if total > len(rows):
@@ -142,7 +216,7 @@ def main():
                 kat.setdefault(x['latin'], set()).add(k)
                 krec[x['id']] = x                      # nálezy z kategoriálních dotazů (nezávisle na limitu 1000)
             print(f'  {k}: {len({parse(r)["latin"] for r in rr})} druhů' + (f' (POZOR: {tot_k} záznamů, zobrazeno {len(rr)})' if tot_k > len(rr) else ''))
-        b.close()
+        ctx.close()
     with open(os.path.join(a.out, 'ndop_vse.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.DictWriter(f, fieldnames=list(recs[0].keys()) + ['kategorie'] if recs else ['id'])
         w.writeheader()

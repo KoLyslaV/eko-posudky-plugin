@@ -77,6 +77,7 @@ choices yourself and state them.
   and the numbered requirements are unknown; ask for the letter once, then continue without it;
 - no project documentation (PD) → dimensions, route, outfall, fencing, lighting, felling are `[OVĚŘIT: PD]`; never guess them;
 - no web tools (WebSearch/WebFetch) → legal text and Red-List status you cannot open stay `[OVĚŘIT]`, listed for the biologist;
+- no NDOP export → run `eko.py ndop <case>`; if it reports "not signed in" (exit 4), tell the user to run `eko.py ndop <case> --login` once and sign in in the window; never ask for a password in the chat; without it use `--gbif` or `[OVĚŘIT]`;
 - no LibreOffice → the DOCX is built without PDF and without table-of-contents page numbers (Word: select all, F9).
 The case folder goes where the user's files are or in `./posudky/<case>/`; inputs are read in place (copy only what the build needs
 into `inputs/`: photographs, maps, drawings). Linear works (sewer, water main, cable): give `collect` the parcels of the whole route,
