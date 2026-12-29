@@ -24,7 +24,7 @@ obvious, what `analyze` produces from them, and the markup the chapter files use
 
       occurrence:
         source: ndop | gbif          # ndop: csv columns latin, cesky, kategorie, pocet, posledni
-        glob: "*.csv"                # file in inputs/occurrence
+        glob: "*.csv"                # optional; default: every CSV in inputs/occurrence (summary and record-level files are merged)
         query_date: "11. 12. 2026"
         area: "k. ú. A, k. ú. B, 2016–2026"
         records_total: 6044          # number of records the NDOP query reported
