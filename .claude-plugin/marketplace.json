@@ -1,0 +1,12 @@
+{
+  "name": "eko-posudky",
+  "description": "Pluginy pro tvorbu ekologických posudků",
+  "owner": { "name": "kolyslav" },
+  "plugins": [
+    {
+      "name": "eko-posudky",
+      "source": "./plugins/eko-posudky",
+      "description": "Kompletní posudek dopadu záměru na přírodu a krajinu z podkladů biologa (geodata, analýza, odborné kapitoly, DOCX, kontrola)."
+    }
+  ]
+}

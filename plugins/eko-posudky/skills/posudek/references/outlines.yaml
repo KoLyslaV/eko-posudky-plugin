@@ -1,0 +1,116 @@
+# Required headings per document type (copied into case.yaml documents.<id>.outline by `eko.py new-case --docs`).
+# Same numbering and titles as the ATI Fusion exports; `check` compares the built document with this list.
+bp:
+  kind: Biologické posouzení
+  outline:
+  - A. Úvod a cíle průzkumů
+  - A.1 Charakteristika záměru
+  - B. Údaje o stavu přírody a krajiny v dotčeném území
+  - B.1 Charakteristika zájmového území
+  - B.2 Přírodní poměry území
+  - B.3 Identifikace chráněných zájmů
+  - B.3.1 Zvláště chráněná území
+  - B.3.2 Natura 2000
+  - B.3.3 Významné krajinné prvky
+  - B.3.4 Územní systém ekologické stability
+  - B.3.5 Migračně významná území velkých savců
+  - B.3.6 Ochrana dřevin rostoucích mimo les
+  - B.3.7 Památné stromy
+  - B.3.8 Krajinný ráz
+  - B.3.9 Přírodní park
+  - B.3.10 Ochrana jeskyní
+  - B.3.11 Zvláště chráněné druhy nerostů
+  - B.3.12 Obecná ochrana rostlin a živočichů
+  - B.3.13 Ochrana volně žijících ptáků
+  - B.3.14 Zákonem chráněné druhy rostlin a živočichů
+  - B.3.15 Rostliny dle Nálezové databáze ochrany přírody
+  - B.3.16 Živočichové dle Nálezové databáze ochrany přírody
+  - B.4 Výsledky průzkumu
+  - B.4.1 Rostliny v zájmovém území
+  - B.4.2 Živočichové v zájmovém území
+  - C. Shrnutí průzkumu
+  - C.1 Zhodnocení vlivu záměru na stávající biotu
+  - D. Opatření k eliminaci vlivů na stávající biotu
+  - 'D.1 Dřeviny: specifikace, ochrana a kompenzace'
+  - D.2 Navržená opatření
+  - D.3 Závěr a důvody pro vydání souhlasu, popřípadě výjimky
+  - Fotodokumentace lokality
+  - Použité zdroje
+  - Literatura a podkladové materiály
+  - Právní předpisy
+  - Internetové zdroje
+  - Projektová dokumentace a podklady
+kr:
+  kind: Hodnocení vlivu na krajinný ráz podle § 12 ZOPK
+  outline:
+  - 1. Úvod a cíle hodnocení
+  - 2. Metodika hodnocení krajinného rázu
+  - 3. Charakteristika posuzovaného záměru
+  - 4. Posuzované území
+  - 4.1. Místo záměru a jeho okolí
+  - 4.2. Dotčený krajinný prostor a krajinný rámec
+  - 4.2.1. Vymezení dotčeného krajinného prostoru
+  - 4.2.2. Oblast krajinného rázu
+  - 4.2.3. Přírodní charakteristika hodnoceného území
+  - 4.2.4. Zvláště chráněná území v dotčeném prostoru
+  - 5. Hodnocení krajinného rázu
+  - 5.1. Krajinný ráz
+  - 5.2. Přírodní park
+  - 5.3. Kumulativní viditelnost větrných elektráren
+  - 5.4. Analytická kritéria vizuální charakteristiky krajiny
+  - 5.5. Identifikace a klasifikace znaků krajinného rázu a míra vlivu
+  - 6. Opatření ke zmírnění zásahu
+  - 7. Souhrn a závěr
+  - Použité zdroje
+par67:
+  kind: Hodnocení vlivů zásahu na chráněné zájmy (§ 67 ZOPK)
+  outline:
+  - 1. Úvod a cíle hodnocení
+  - 2. Údaje o zásahu
+  - 2.1. Celková charakteristika a umístění zásahu
+  - 2.2. Technické a technologické řešení
+  - 2.3. Údaje o vstupech a výstupech
+  - 2.4. Varianty řešení
+  - 2.5. Harmonogram a doba provozování
+  - 3. Stav přírody a krajiny
+  - 3.1. Charakteristika zájmového území
+  - 3.2. Přírodní poměry území
+  - 4. Identifikace dotčených zájmů
+  - 4.1. Obecná ochrana přírody a krajiny
+  - 4.1.1. Významné krajinné prvky
+  - 4.1.2. Územní systém ekologické stability
+  - 4.1.3. Krajinný ráz
+  - 4.1.4. Obecná ochrana rostlin a živočichů
+  - 4.1.5. Ochrana volně žijících ptáků
+  - 4.1.6. Ochrana dřevin rostoucích mimo les
+  - 4.1.7. Ochrana jeskyní
+  - 4.1.8. Přírodní park
+  - 4.2. Zvláště chráněná území
+  - 4.3. Památné stromy
+  - 4.4. Natura 2000
+  - 4.5. Zvláště chráněné druhy rostlin a živočichů
+  - 4.6. Zvláště chráněné druhy nerostů
+  - 5. Termíny, obsah a rozsah přírodovědného průzkumu
+  - 5.1. Obsah průzkumu podle skupin organismů
+  - 5.2. Pozorovací body
+  - 6. Výsledky terénních průzkumů
+  - 6.1. Výsledky ornitologického průzkumu
+  - 6.2. Výsledky chiropterologického průzkumu
+  - 7. Konzultace s orgány ochrany přírody a odborníky
+  - 8. Hodnocení vlivů zásahu na chráněné zájmy
+  - 8.1. Metodika hodnocení
+  - 8.2. Dostatečnost podkladů
+  - 8.2.1. Vlivy podle fází záměru
+  - 8.3. Vyhodnocení očekávaných vlivů
+  - 8.4. Synergické a kumulativní vlivy
+  - 8.5. Pořadí variant z hlediska negativního ovlivnění chráněných zájmů
+  - 9. Doporučení k eliminaci, minimalizaci a kompenzaci negativního vlivu
+  - 9.1. Opatření k vyloučení vlivů
+  - 9.2. Opatření ke zmírnění vlivů
+  - 9.3. Kompenzační opatření
+  - 9.4. Monitoring negativních vlivů
+  - 9.5. Porovnání míry vlivu bez opatření a s navrženými opatřeními
+  - 10. Požadavky orgánu ochrany přírody
+  - 11. Závěr
+  - Použité zdroje
+  - Přílohy

@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Launcher of the eko-posudky plugin: one entry point for every deterministic step of the workflow.
+
+Runs with any Python 3.10+ (standard library only); the first call creates a private virtual environment in
+~/.eko-posudky/venv (or $EKO_HOME/venv), installs requirements.txt there and re-executes itself inside it.
+
+  eko.py doctor                                   check Python packages, LibreOffice, poppler, network hosts
+  eko.py profile [--jmeno ... --adresa ... --ico ... --autorizace ...]   show / save the author's identity (reused by every case)
+  eko.py new-case <case_dir> --name "<záměr>" [--docs bp,kr,par67]   scaffold a case folder with case.yaml template
+  eko.py collect <case_dir> --parcely "k.ú.: 1/1, st. 2" [--vyska 8.4] [--okruh 2000] [--krajina] [--gbif]
+  eko.py ndop-import <case_dir> <ndop.md>        NDOP summary table (Markdown) -> inputs/occurrence/ndop.csv
+  eko.py proximity <case_dir> [footprint.geojson] [radius_m]
+  eko.py media <docx> <out_dir>                    extract photographs of an earlier document in order, with captions (media.json)
+  eko.py analyze <case_dir>
+  eko.py build <case_dir> [doc_id]
+  eko.py check <case_dir> [doc_id]
+"""
+import os
+import shutil
+import subprocess
+import sys
+import venv
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent          # plugin root
+SCRIPTS = ROOT / "scripts"
+HOME = Path(os.environ.get("EKO_HOME", Path.home() / ".eko-posudky"))
+VENV = HOME / "venv"
+PROFILE = HOME / "zpracovatel.yaml"
+IN_VENV = Path(sys.prefix).resolve() == VENV.resolve()
+
+
+def vpython():
+    return VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def ensure_env():
+    """Create the venv and install the requirements once; re-run inside it."""
+    stamp = VENV / ".requirements.stamp"
+    req = ROOT / "requirements.txt"
+    if not vpython().exists():
+        print(f"[eko] creating Python environment in {VENV} (one-time, takes a few minutes) ...", flush=True)
+        HOME.mkdir(parents=True, exist_ok=True)
+        venv.EnvBuilder(with_pip=True, clear=False).create(VENV)
+    if not stamp.exists() or stamp.read_text() != req.read_text():
+        print("[eko] installing Python packages ...", flush=True)
+        subprocess.run([str(vpython()), "-m", "pip", "install", "-q", "-r", str(req)], check=True)
+        stamp.write_text(req.read_text())
+
+
+def run_script(script, *args):
+    """Run a pipeline script isolated (-I) in the venv; scripts add their own sibling folders to sys.path."""
+    cmd = [str(vpython()), "-u", "-I", str(SCRIPTS / script), *map(str, args)]
+    print(f"[eko] {script} ...", flush=True)
+    return subprocess.run(cmd).returncode
+
+
+def which_any(*names):
+    return next((shutil.which(n) for n in names if shutil.which(n)), None)
+
+
+def doctor():
+    ok = True
+    print(f"Python {sys.version.split()[0]}  (plugin {ROOT})")
+    out = subprocess.run([str(vpython()), "-c",
+                          "import docx,yaml,shapely,pyproj,numpy,PIL,matplotlib,shapefile,pyogrio;print('python packages: ok')"], capture_output=True, text=True)
+    print(out.stdout.strip() or ("python packages: MISSING\n" + out.stderr[-300:]))
+    ok &= out.returncode == 0
+    for label, names, need in (("LibreOffice (PDF + page numbers in TOC)", ("soffice", "libreoffice"), "recommended"),
+                               ("poppler pdftotext/pdftoppm (page numbers, drawings)", ("pdftotext",), "recommended")):
+        p = which_any(*names)
+        print(f"{label}: {p or 'not found – ' + need + '; the DOCX is still built, without PDF/cached page numbers'}")
+    import urllib.request
+    for host in ("https://ags.cuzk.gov.cz", "https://gis.nature.cz", "https://opendata.chmi.cz", "https://api.gbif.org", "https://mapy.geology.cz"):
+        try:
+            urllib.request.urlopen(urllib.request.Request(host, headers={"User-Agent": "eko-posudky"}), timeout=15)
+            print(f"network {host}: ok")
+        except Exception as e:  # any HTTP answer proves reachability; only transport errors count
+            reachable = getattr(e, "code", None) is not None
+            print(f"network {host}: {'ok (HTTP %s)' % e.code if reachable else 'NOT reachable – ' + str(e)[:80]}")
+            ok &= reachable or "geology" in host     # ČGS (geology) is often blocked; the chapter then uses the Fusion export or [OVĚŘIT]
+    print(f"author profile: {'present (' + str(PROFILE) + ')' if PROFILE.exists() else 'missing – run: eko.py profile --jmeno ... (see skill)'}")
+    return 0 if ok else 1
+
+
+def profile(argv):
+    import yaml
+    if argv:
+        d = {}
+        it = iter(argv)
+        for k in it:
+            d[k.lstrip("-")] = next(it)
+        cur = yaml.safe_load(PROFILE.read_text(encoding="utf-8")) if PROFILE.exists() else {}
+        cur.update(d)
+        HOME.mkdir(parents=True, exist_ok=True)
+        PROFILE.write_text(yaml.safe_dump(cur, allow_unicode=True), encoding="utf-8")
+    print(PROFILE.read_text(encoding="utf-8") if PROFILE.exists() else "no profile yet (keys: jmeno, adresa, ico, autorizace)")
+    return 0
+
+
+def new_case(argv):
+    import yaml
+    case = Path(argv[0])
+    name = argv[argv.index("--name") + 1] if "--name" in argv else case.name
+    for d in ("inputs/geodata", "inputs/kultura", "inputs/occurrence", "inputs/fusion", "inputs/photos", "inputs/pd", "work", "content", "out"):
+        (case / d).mkdir(parents=True, exist_ok=True)
+    tpl = (ROOT / "skills/posudek/references/case.template.yaml").read_text(encoding="utf-8")
+    prof = yaml.safe_load(PROFILE.read_text(encoding="utf-8")) if PROFILE.exists() else {}
+    tpl = tpl.replace("__NAME__", name)
+    if prof:
+        zp = yaml.safe_dump({"zpracovatel": {k: prof.get(k, "") for k in ("jmeno", "adresa", "ico", "autorizace")}}, allow_unicode=True)
+        tpl = tpl.replace("__ZPRACOVATEL__", zp.rstrip())
+    else:
+        tpl = tpl.replace("__ZPRACOVATEL__", "zpracovatel: {jmeno: '', adresa: '', ico: '', autorizace: ''}   # TODO: eko.py profile --jmeno ...")
+    docs = argv[argv.index("--docs") + 1].split(",") if "--docs" in argv else []
+    if docs:        # documents.<id> with the required outline of each type (bp, kr, par67)
+        types = yaml.safe_load((ROOT / "skills/posudek/references/outlines.yaml").read_text(encoding="utf-8"))
+        block = {d: {"kind": types[d]["kind"], "subject": name, "short": f"{name} – {d.upper()}", "date": "", "status": "Pracovní verze k revizi autorizovanou osobou",
+                     "outline": types[d]["outline"]} for d in docs}
+        head, _, rest = tpl.partition("documents:")
+        tail = rest.split("\nflora:", 1)[1]
+        tpl = head + yaml.safe_dump({"documents": block}, allow_unicode=True, sort_keys=False, width=200) + "\nflora:" + tail
+    if not (case / "case.yaml").exists():
+        (case / "case.yaml").write_text(tpl, encoding="utf-8")
+    print(f"case scaffold ready: {case}  (edit case.yaml; put the client's files under inputs/)")
+    return 0
+
+
+def collect(argv):
+    import argparse
+    ap = argparse.ArgumentParser(prog="eko.py collect")
+    ap.add_argument("case")
+    ap.add_argument("--parcely", action="append", required=True, help='"k.ú.: 926/2, st. 1346" (repeatable)')
+    ap.add_argument("--vyska", type=float, help="height of the structure in m (enables visibility analysis)")
+    ap.add_argument("--okruh", type=int, default=2000)
+    ap.add_argument("--okruh-natura", type=int, default=10000)
+    ap.add_argument("--vis-okruh", type=int, help="radius of the visibility analysis in m (default: --okruh, 3000 with --krajina)")
+    ap.add_argument("--krajina", action="store_true", help="also relief and ZABAGED features within 3 km (landscape-character documents)")
+    ap.add_argument("--gbif", action="store_true", help="download GBIF records within 1.5 km into inputs/occurrence/gbif.csv (no NDOP account)")
+    ap.add_argument("--nazev", default="")
+    a = ap.parse_args(argv)
+    case = Path(a.case)
+    geo, kul = case / "inputs" / "geodata", case / "inputs" / "kultura"
+    pc = [x for p in a.parcely for x in ("--parcely", p)]
+    rc = run_script("collect/posudek_data.py", *pc, "--okruh", a.okruh, "--okruh-natura", a.okruh_natura, "--nazev", a.nazev, "--out", geo)
+    if rc:
+        return rc
+    footprint = geo / "zamer_parcely.geojson"
+    rc = run_script("proximity.py", footprint, case / "work" / "proximity.json")
+    if a.vyska:
+        run_script("collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
+    if a.gbif:
+        run_script("collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
+    if a.krajina:
+        run_script("collect/relief.py", "--parcely", ";".join(a.parcely), "--okruh", 1000, "--out", geo)
+        run_script("collect/krajina_prvky.py", footprint, geo / "krajina_prvky.json")
+    return rc
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd, args = sys.argv[1], sys.argv[2:]
+    if not IN_VENV:
+        ensure_env()
+        return subprocess.run([str(vpython()), str(Path(__file__).resolve()), *sys.argv[1:]], env={**os.environ, "PYTHONUTF8": "1"}).returncode
+    os.environ.setdefault("PYTHONUTF8", "1")
+    if cmd == "doctor":
+        return doctor()
+    if cmd == "profile":
+        return profile(args)
+    if cmd == "new-case":
+        return new_case(args)
+    if cmd == "collect":
+        return collect(args)
+    if cmd == "proximity":
+        if not args or args[0].startswith("-"):
+            print("usage: eko.py proximity <case_dir> [footprint.geojson] [radius_m]   (all features of the file are measured as one footprint)")
+            return 2
+        case = Path(args[0])
+        fp = Path(args[1]) if len(args) > 1 else case / "inputs/geodata/zamer_parcely.geojson"
+        return run_script("proximity.py", fp, case / "work/proximity.json", *(args[2:3] or []))
+    if cmd == "ndop-import":      # eko.py ndop-import <case_dir> <ndop.md>
+        return run_script("collect/ndop_import.py", args[1], Path(args[0]) / "inputs" / "occurrence" / "ndop.csv")
+    if cmd == "media":
+        return run_script("collect/docx_media.py", *args)
+    if cmd == "analyze":
+        return run_script("analyze_base.py", args[0])
+    if cmd in ("build", "check"):
+        return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)
+    print(f"unknown command {cmd}\n{__doc__}")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

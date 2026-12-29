@@ -1,0 +1,45 @@
+# case.yaml - everything the biologist knows that no public database holds. Every value carries its source.
+# Do not invent: an unknown value stays empty and goes to `known_gaps`. Dates as written in the documents.
+case: {id: "", name: "__NAME__"}
+analysis_date: ""          # date of the live data queries, e.g. "29. 12. 2026"
+
+zamer:                     # the project, from the project documentation (PD) and the client's request
+  nazev: "__NAME__"
+  objednatel: ""
+  investor: ""
+  projektant: ""
+  popis: ""                # 3-6 sentences, as the PD states it
+  objekty: []              # optional table rows: [objekt, rozměry, výška, zastavěná plocha m², obestavěný prostor m³, poznámka]
+rizeni:                    # authority and proceeding that requires the assessment
+  organ: ""
+  druh: ""                 # e.g. "územní řízení", "stavební povolení"
+  vyzva: ""                # number and date of the authority's request, if any
+teren:                     # field work (what really happened, not what is usual)
+  person: ""
+  date: ""
+  visits: []               # [{date, what, season}]
+  photos: {}               # key: {file: "x.jpg", caption: "...", source: "foto zpracovatel"}  (files in inputs/photos)
+__ZPRACOVATEL__
+
+parcely_role: {}           # "926/2": "what the PD does on this parcel"
+documents:                 # one entry per document to produce (see references/document-types.md)
+  main:
+    kind: "Biologické posouzení"      # shown on the title page
+    subject: "__NAME__"
+    short: "__NAME__"                 # running header
+    date: ""                          # e.g. "prosinec 2026"
+    status: "Pracovní verze k revizi autorizovanou osobou"
+    outline: []                       # headings the document must contain (check.py); filled from the document type
+
+flora: []                  # [český název, latinsky, status (KO/SO/O/invazní/-), poznámka]
+fauna: []                  # [druh, latinsky, status, poznámka]  (only what was OBSERVED; potential species belong to the text)
+dreviny: {druhy: [], stromy: []}      # stromy: {c, druh, prumer, obvod, pozn}
+occurrence: {}             # NDOP / GBIF block, see references/case-yaml.md
+fusion: {}                 # {doc_id: "inputs/fusion/export.docx"} if an ATI Fusion export exists
+drawings: {}               # {key: {file: "x.pdf", page: 1, caption: "..."}}  (files in inputs/pd)
+figures: {}                # any other figure: {key: {file: "photos/x.png", caption: "...", source: "..."}}
+kr: {}                     # {height_m, viewpoints: [{id, label, ref: <feature id>, type}]}  (landscape-character documents)
+
+contradictions: []         # [["title", "what sources say and which value the document uses"]]  -> review notes
+known_gaps: []             # strings: what is missing and who must supply it
+checks: {}                 # {distances: [{layer, rank, label}], must_contain: [{text}]}
