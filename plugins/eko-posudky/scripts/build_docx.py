@@ -16,6 +16,7 @@ Word fields (Word can still update them).
 
 Usage: build_docx.py <case_dir>
 """
+import datetime
 import json
 import re
 import subprocess
@@ -263,6 +264,30 @@ def add_header_footer(doc, short_title):
         r.font.size, r.font.color.rgb = Pt(8), RGBColor.from_string("808080")
 
 
+def shrunk(path, case, max_px=1600, max_bytes=350_000):
+    """Large images are recompressed into work/_img (the original is untouched): a 12 MB DOCX of full-size photographs and map
+    screenshots cannot be e-mailed to the authorised person. Longer side > max_px or file > max_bytes: resize to max_px; photographs
+    become JPEG (quality 82), PNG pictures with flat colours (maps, drawings) are reduced to 256 colours."""
+    path = Path(path)
+    try:
+        im = Image.open(path)
+        if max(im.size) <= max_px and path.stat().st_size <= max_bytes:
+            return str(path)
+        is_png = path.suffix.lower() == ".png"
+        out = case / "work" / "_img" / (path.stem + ("_s.png" if is_png else "_s.jpg"))
+        if not out.exists() or out.stat().st_mtime < path.stat().st_mtime:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if max(im.size) > max_px:
+                im.thumbnail((max_px, max_px), Image.LANCZOS)
+            if is_png:
+                (im.convert("RGBA").quantize(256, method=Image.FASTOCTREE) if "A" in im.mode else im.convert("RGB").quantize(256)).save(out, optimize=True)
+            else:
+                im.convert("RGB").save(out, quality=82, optimize=True)
+        return str(out) if out.stat().st_size < path.stat().st_size else str(path)
+    except Exception:
+        return str(path)
+
+
 def page_break(doc):
     doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
 
@@ -336,6 +361,11 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
     doc = Document()
     setup_styles(doc)
     z, ident = cfg.get("zamer", {}), cfg["zpracovatel"]
+    teren = cfg.get("teren") or {}
+
+    def need(val, what):
+        """Identification data the biologist did not supply print as a highlighted [OVĚŘIT], never as a blank."""
+        return val if str(val or "").strip() else f"[OVĚŘIT: doplnit {what}]"
     add_header_footer(doc, dcfg["short"])
 
     # ---- title page
@@ -357,9 +387,11 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
     pPr.append(bd)
     para(dcfg["kind"].upper(), size=9, color=ACCENT, after=10)
     para(dcfg["subject"], size=26, bold=True, after=14)
-    for line in dcfg.get("title_lines") or [f'Objednatel: {z["objednatel"]}', f'Investor: {z["investor"]}']:
+    for line in dcfg.get("title_lines") or [f'Objednatel: {need(z.get("objednatel"), "objednatele")}', f'Investor: {need(z.get("investor"), "investora")}']:
         para(line, size=9, after=2)
-    para(dcfg["date"], size=9, after=2)
+    mesice = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"]
+    today = datetime.date.today()
+    para(dcfg.get("date") or f"{mesice[today.month - 1]} {today.year}", size=9, after=2)
     para("", after=30)
     status = para(dcfg["status"], size=9, after=2)
     for r in status.runs:
@@ -368,7 +400,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
 
     # ---- identification
     doc.add_heading("Identifikační údaje", 1).paragraph_format.page_break_before = False
-    for label, val in (dcfg.get("ident") or (("Objednatel", z["objednatel"]), ("Projektant", z["projektant"]), ("Investor", z["investor"]),
+    for label, val in (dcfg.get("ident") or (("Objednatel", need(z.get("objednatel"), "objednatele")), ("Projektant", need(z.get("projektant"), "projektanta")), ("Investor", need(z.get("investor"), "investora")),
                        ("Zpracovatel", f'{ident["jmeno"]}, {ident["adresa"]}, IČO {ident["ico"]}'))):
         p = para("", after=2)
         add_runs(p, f"**{label}:** {val}")
@@ -393,7 +425,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
     doc.add_heading("Údaje o zpracovateli", 1)
     para("Řešitelský kolektiv:", after=2)
     para(ident["jmeno"], bold=True, after=2)
-    for line in dcfg.get("authors") or [f'Terénní šetření a fotodokumentace: {cfg["teren"]["person"]}, {cfg["teren"]["date"]}']:
+    for line in dcfg.get("authors") or [f'Terénní šetření a fotodokumentace: {need(teren.get("person"), "jméno")}, {need(teren.get("date"), "datum návštěvy")}']:
         para(line, after=2)
     para("Podklady pro analýzu a návrh textu připravil automatizovaný postup (sběr geodat, NDOP, měření vzdáleností, "
          "viditelnosti); odborné závěry a opatření odpovídají zpracovateli po revizi.", size=9, after=2)
@@ -493,7 +525,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
                     pp = cell.paragraphs[0]
                     pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     w_, h_ = Image.open(case / f["file"]).size
-                    pp.add_run().add_picture(str(case / f["file"]), width=Cm(7.6) if h_ / w_ * 7.6 < 6.5 else Cm(6.5 * w_ / h_))
+                    pp.add_run().add_picture(shrunk(case / f["file"], case), width=Cm(7.6) if h_ / w_ * 7.6 < 6.5 else Cm(6.5 * w_ / h_))
                     cp = cell.add_paragraph(style="Caption")
                     cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     cp.add_run("Obrázek ")
@@ -517,7 +549,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
             par.alignment = WD_ALIGN_PARAGRAPH.CENTER
             par.paragraph_format.keep_with_next = True
             par.paragraph_format.space_after = Pt(2)
-            par.add_run().add_picture(str(path), width=width)
+            par.add_run().add_picture(shrunk(path, case), width=width)
             n = fig_no[key]
             ctext = b[2] or f["caption"]
             cp = doc.add_paragraph(style="Caption")
@@ -555,7 +587,9 @@ def soffice_bin():
 
 def to_pdf(docx: Path) -> Path:
     outdir = docx.parent
-    subprocess.run([soffice_bin(), "--headless", f"-env:UserInstallation=file:///tmp/lo_build_{docx.stem}", "--convert-to", "pdf",
+    import tempfile  # file:// URI of a profile folder that exists on Windows, macOS and Linux (a fixed /tmp path does not)
+    profile = (Path(tempfile.gettempdir()) / f"lo_build_{docx.stem}").as_uri()
+    subprocess.run([soffice_bin(), "--headless", f"-env:UserInstallation={profile}", "--convert-to", "pdf",
                     "--outdir", str(outdir), str(docx)], check=True, capture_output=True, timeout=300)
     return docx.with_suffix(".pdf")
 
@@ -592,7 +626,7 @@ def theme_key(case: Path, doc_id: str | None):
 
 def main(case: Path, doc_id: str | None = None):
     out, meta = build(case, None, doc_id)         # pass 1: layout without page numbers
-    if soffice_bin() is None or not __import__("shutil").which("pdftotext"):
+    if soffice_bin() is None or not all(__import__("shutil").which(x) for x in ("pdftotext", "pdfinfo")):
         print(f"built {out.name}; LibreOffice or poppler (pdftotext) not found: no PDF and no cached page numbers "
               "(open the DOCX in Word and press F9 to fill the table of contents)")
         return

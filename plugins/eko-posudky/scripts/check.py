@@ -99,6 +99,19 @@ def main(case: Path, doc_id: str | None = None) -> int:
             fails.append(f"required statement missing: {c['text']}")
     if not (chk.get("distances") or chk.get("must_contain")):
         print("note: no `checks:` in case.yaml - distances and verdict sentences were not cross-checked")
+    # 5b. things the built document must visibly contain or must not contain
+    dcfg_ = (cfg.get("documents", {}).get(doc_id, {}) if doc_id else cfg.get("document", {})) or {}
+    flat = re.sub(r"\s+", " ", text)
+    if dcfg_.get("status") and re.sub(r"\s+", " ", dcfg_["status"]) not in flat:
+        fails.append(f"the draft-status line from case.yaml is not in the document (title page): '{dcfg_['status']}'")
+    for t_ in doc.tables[:4]:            # title page / identification tables: a label without a value is a blank field
+        for r_ in t_.rows:
+            cells = [c.text.strip() for c in r_.cells]
+            if len(cells) == 2 and cells[0] and not cells[1]:
+                fails.append(f"empty value in an identification table: '{cells[0]}' (supply it in case.yaml or write [OVĚŘIT: ...])")
+    blank_unit = re.findall(r"\([^()\d]{0,40}\s{2,}(?:m|km|ha|m²|%)\)", text)      # "(výška  m)": the number was empty
+    if blank_unit:
+        fails.append(f"a number is missing before the unit in {len(blank_unit)} place(s), e.g. '{blank_unit[0]}'")
     # 6. every figure and table cross reference in the text resolved (build_docx raises otherwise); images present
     if not len(doc.inline_shapes):
         fails.append("document has no images (maps, photographs)")

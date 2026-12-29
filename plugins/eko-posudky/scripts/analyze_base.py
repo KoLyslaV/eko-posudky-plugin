@@ -228,13 +228,27 @@ def main(case: Path):
         ov.insert(2, ["Významné krajinné prvky ze zákona (les, vodní tok, vodní plocha, mokřad)", "✓" if les["dist_m"] == 0 else "X",
                       f'les {fd(les["dist_m"], les["dir"])}' + "".join(f'; {lbl} {fd(prox["layers"][k_][0]["dist_m"], prox["layers"][k_][0]["dir"])}'
                                                                       for k_, lbl in (("toky", "vodní tok"), ("vod_plochy", "vodní plocha"), ("mokrady", "mokřad")) if prox["layers"].get(k_))])
-    snip["tab_zajmy"] = md_table(["Chráněný zájem", "Výskyt", "Poznámka (vlastní měření od hranice pozemků)"], ov)
+    ref_zajmy = ("vlastní měření; les, vodní tok, vodní plocha a mokřad od obrysu záměru, ostatní od hranice pozemků" if prox
+                 else "vlastní měření od hranice pozemků")
+    snip["tab_zajmy"] = md_table(["Chráněný zájem", "Výskyt (✓ ano, X ne)", f"Poznámka ({ref_zajmy})"], ov)
     gaps.append("tab_zajmy is generated from the geodata only: add the rows that need the biologist's judgement (woody plants outside forest, general protection §5/§5a, "
                 "protected species, landscape character) in the chapter text or via analyze_extra.py.")
 
     # ---- biotopes (AOPK habitat mapping) -----------------------------------------------------------------------
     rows, seen, bio_site, natural = [], set(), [], []
-    for s in sorted(geo.get("biotopy") or [], key=lambda s: s["_vzdalenost_m"]):
+    biotopy = [dict(b_) for b_ in (geo.get("biotopy") or [])]
+    if prox:        # distances in the table are measured from the real footprint (same reference as proximity.json)
+        near_fp = {}
+        for r_ in prox["layers"].get("biotopy", []):
+            if r_["segment"] not in near_fp or r_["dist_m"] < near_fp[r_["segment"]]["dist_m"]:
+                near_fp[r_["segment"]] = r_
+        for b_ in biotopy:
+            r_ = near_fp.get(b_["SEGMENT_ID"])
+            if r_:
+                b_["_vzdalenost_m"], b_["_smer"] = r_["dist_m"], r_["dir"]
+                b_["_podil_pct"] = b_.get("_podil_pct") if r_["dist_m"] == 0 else None
+        biotopy = [b_ for b_ in biotopy if b_["SEGMENT_ID"] in near_fp]
+    for s in sorted(biotopy, key=lambda s: s["_vzdalenost_m"]):
         key = (s["SEGMENT_ID"], s["BIOTOP_SEZ"], s["BIOTOP_NAZEV"])
         natural_ = bool(NATURAL_BIOTOPE.search(s["BIOTOP_SEZ"]))
         if key in seen or s["_vzdalenost_m"] > cfg.get("biotopes_max_dist_m", 150) or (not natural_ and s["_vzdalenost_m"] > 0):
@@ -247,7 +261,7 @@ def main(case: Path):
             bio_site.append({"segment": s["SEGMENT_ID"], "code": s["BIOTOP_SEZ"], "name": s["BIOTOP_NAZEV"], "podil": s.get("_podil_pct")})
         if NATURAL_BIOTOPE.match(s["BIOTOP_SEZ"]):
             natural.append({"code": s["BIOTOP_SEZ"], "name": s["BIOTOP_NAZEV"], "segment": s["SEGMENT_ID"], "dist_m": s["_vzdalenost_m"], "dir": s["_smer"], "habitat": s.get("HABIT_SEZ")})
-    snip["tab_biotopy"] = md_table(["Biotop (podíl %)", "Název", "Segment", "Stanoviště Natura 2000 (%)", "Od hranice pozemků", "Degradace", "Mapováno"], rows)
+    snip["tab_biotopy"] = md_table(["Biotop (podíl %)", "Název", "Segment", "Stanoviště Natura 2000 (%)", "Od obrysu záměru" if prox else "Od hranice pozemků", "Degradace", "Mapováno"], rows)
     facts["biotopy_site"], facts["biotopy_natural"] = bio_site, natural
 
     # ---- species lists from case.yaml ---------------------------------------------------------------------------
@@ -333,7 +347,7 @@ def main(case: Path):
     fig("kultura", M_ / "kultura.png", "Značené turistické trasy a kulturní a technické prvky krajinné scény v okolí záměru", zd)
     fig("chranena_uzemi", G_ / "mapa_chranena_uzemi.png", "Chráněná území a Natura 2000 v okolí zájmového území", f"podklad ČÚZK, data AOPK ČR, {today}")
     if vj:
-        h = (cfg.get("kr") or {}).get("height_m") or vj.get("vyska_m", "")
+        h = (cfg.get("kr") or {}).get("height_m") or vj.get("vyska_zameru_m") or vj.get("vyska_m", "")
         fig("viditelnost", K_ / "viditelnost.png", f"Viditelnost záměru (výška {str(h).replace('.', ',')} m) – z reliéfu a se započtením porostů a zástavby",
             f"DMR 5G a DMP 1G, ČÚZK; vlastní výpočet {today}")
     for key, p in ((cfg.get("teren") or {}).get("photos") or {}).items():
@@ -342,6 +356,9 @@ def main(case: Path):
         src = inp / "pd" / spec["file"]
         if src.exists():
             dst = figdir / key
+            if not shutil.which("pdftoppm"):
+                gaps.append(f"drawing {spec['file']}: poppler (pdftoppm) is not installed; export the page as PNG into inputs/ and list it under figures")
+                continue
             subprocess.run(["pdftoppm", "-r", str(spec.get("dpi", 120)), "-f", str(spec.get("page", 1)), "-l", str(spec.get("page", 1)), "-png", "-singlefile", str(src), str(dst)], check=True)
             figs[key] = {"file": str((figdir / (key + ".png")).relative_to(case)), "caption": spec["caption"], "source": spec.get("source", "projektová dokumentace")}
         else:
@@ -376,6 +393,50 @@ def main(case: Path):
 
 
 # ------------------------------------------------------------------ occurrence records
+def load_ndop(files, gaps):
+    """Read every NDOP csv of inputs/occurrence and return (species rows, number of raw records).
+
+    Two layouts are understood and may be mixed:
+      summary  : latin, cesky, kategorie, pocet, posledni      (one row per species, as the plugin's own import writes it)
+      records  : id, latin, cesky, lokalizace, od, do, autor, kategorie   (one row per finding, as the portal export)
+    Record files are aggregated per species (count, last date, union of categories). A species that has a summary row keeps
+    the summary values. Taxa that carry only invasive-species list codes (BL, GL, WL) or no category are not 'significant'."""
+    def dt(x):
+        m = re.fullmatch(r"\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\s*", x or "")
+        return (int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
+    summary, agg, n_records = {}, {}, 0
+    for f in files:
+        rows = list(csv.DictReader(open(f, encoding="utf-8-sig")))
+        if not rows or "latin" not in rows[0]:
+            gaps.append(f"occurrence: {f.name} has no 'latin' column and was skipped")
+            continue
+        if "pocet" in rows[0]:
+            for r in rows:
+                if r.get("latin"):
+                    summary[r["latin"]] = r
+            continue
+        n_records += len(rows)
+        for r in rows:
+            a = agg.setdefault(r["latin"], {"latin": r["latin"], "cesky": r.get("cesky", ""), "cats": set(), "n": 0, "last": None, "lasts": ""})
+            a["n"] += 1
+            a["cats"].update(c.strip() for c in (r.get("kategorie") or "").split(",") if c.strip())
+            d = dt(r.get("do") or r.get("od"))
+            if d and (a["last"] is None or d > a["last"]):
+                a["last"], a["lasts"] = d, f"{d[2]}. {d[1]}. {d[0]}"
+    out = dict(summary)
+    for latin_, a in agg.items():
+        if latin_ in out:
+            continue
+        cats = sorted(a["cats"])
+        if not [c for c in cats if c not in ("BL", "GL", "WL")]:
+            continue                      # no protection / Red List category: not a significant species
+        out[latin_] = {"latin": latin_, "cesky": a["cesky"], "kategorie": ",".join(cats), "pocet": str(a["n"]), "posledni": a["lasts"]}
+    if agg and not summary:
+        gaps.append(f"occurrence: only record-level NDOP files found; species were aggregated from {n_records} records "
+                    f"(counts and last date computed here; categories as exported). Check the protected-species list against the NDOP portal.")
+    return list(out.values()), n_records
+
+
 def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
     """NDOP export or GBIF records + the biologist's relation of each species to the site (case.yaml: occurrence.relation).
 
@@ -388,8 +449,10 @@ def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
         return
     rel_ = {k_: {**v, "fit": {True: "yes", False: "no"}.get(v["fit"], v["fit"])} for k_, v in (occ.get("relation") or {}).items()}  # YAML reads bare yes/no as booleans
     fit = {"yes": "ano", "possible": "možný", "no": "ne", "?": "?"}
-    rows_csv = list(csv.DictReader(open(files[0], encoding="utf-8")))
     if occ.get("source", "ndop") == "ndop":
+        rows_csv, n_records = load_ndop(files, gaps)
+        if n_records and "records_total" not in occ:
+            occ = {**occ, "records_total": n_records}
         sign = [r for r in rows_csv if r.get("latin")]
         protected = [r for r in sign if any(x in ("KO", "SO", "O") for x in r.get("kategorie", "").split(","))]
         facts["occurrence"] = {"source": "ndop", "records": occ.get("records_total", len(rows_csv)), "significant_species": len(sign), "protected_species": len(protected),
@@ -410,6 +473,7 @@ def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
         facts["occurrence"]["fit"] = {k_: [r["latin"] for r in protected if rel_.get(r["latin"], {}).get("fit") == k_] for k_ in ("yes", "possible", "no")}
         return
     # GBIF: distances from the site polygon
+    rows_csv = list(csv.DictReader(open(files[0], encoding="utf-8")))
     from pyproj import Transformer
     from shapely.geometry import Point, shape
     from shapely.ops import unary_union

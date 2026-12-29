@@ -60,19 +60,24 @@ zamer_parcely.geojson), `work/proximity.json`, `inputs/kultura/` (visibility map
 with `--krajina` the relief and ZABAGED landscape features within 3 km (use it for landscape-character documents).
 The queries take several minutes (geodata ~1 min, visibility/relief/landscape features ~10 more); run them once,
 in the background (`nohup python3 ... collect ... > work/collect.log 2>&1 &`) and poll `inputs/geodata/` and the log
-(each stage prints a line). `--okruh` is the radius for protected interests, `--vis-okruh` the radius of the
+(each stage prints a line). The last line is `[eko] collect finished …`; with `WITH PROBLEMS: …` and exit code 3 some stage failed (the cause is printed above; unavailable layers are listed in `inputs/geodata/podklady.md` and become `[OVĚŘIT]`); fix the cause or continue and say so. `--okruh` is the radius for protected interests, `--vis-okruh` the radius of the
 visibility analysis (default 3000 m with `--krajina`, otherwise `--okruh`); state the radius you used. If the real footprint of the works is smaller than the
 parcels (usual), draw it from the PD situation as GeoJSON in S-JTSK (EPSG:5514) into
 `inputs/geodata/zamer_obrys.geojson` and run `EKO proximity <case> <case>/inputs/geodata/zamer_obrys.geojson`
 so that the distances in the text are measured from the real footprint. `proximity` measures the union of all
 features of the file (several buildings = one footprint) but only five layers (natural biotopes, streams, water bodies,
 wetlands, forest); ÚSES, EVL and protected areas stay measured from the parcel boundary – say so in the text.
-Georeferencing a situation drawing (when no CAD/GIS file exists): view the drawing, use the parcel polygon in
-`zamer_parcely.geojson` as the anchor and a building of known dimensions as the scale, place the outlines, and state
-the accuracy (about ±5 m) in the text and in `known_gaps`; never present it as surveyed. Read `podklady.md` and
+Georeferencing a situation drawing (when no CAD/GIS file exists): view the drawing and pick 2–4 points whose real
+S-JTSK coordinates you know (corners of the parcel polygon: `EKO georef <case> --vertices` lists them as `v0..vN`; a
+building of known size gives scale). Then
+`EKO georef <case> --image <drawing.png> --anchors "px,py=v3; px,py=v7; px,py=-612345,-1054321" --polygon "px,py px,py ..." [--line "px,py ..."] [--buffer 2]`
+(repeat `--polygon` per building) writes `inputs/geodata/zamer_obrys.geojson` and `work/georef-check.png` (parcels projected back onto the
+drawing – look at it; green = RÚIAN parcels, blue = footprint, red = anchors). Two anchors fit a similarity transform, three or more a least-squares
+affine; the printed RMS above 3 m means a wrong anchor. State the accuracy (about ±5 m) in the text and in `known_gaps`; never present it as surveyed.
+Read `podklady.md` and
 `chranene_zajmy.md`: they show what the data says about protected areas, Natura 2000, ÚSES, VKP, biotopes.
 
-Occurrence data: NDOP needs an ISOP account. If the user has an NDOP summary table (Markdown, one row per species)
+Occurrence data: NDOP needs an ISOP account. Every CSV in `inputs/occurrence/` is read: a summary (`latin,cesky,kategorie,pocet,posledni`) and/or a record-level portal export (`id,latin,cesky,lokalizace,od,do,autor,kategorie`; aggregated per species, only taxa with a protection/Red-List category are kept, `records_total` is computed). Check the species list against the portal. If the user has an NDOP summary table (Markdown, one row per species)
 run `EKO ndop-import <case> <file.md>` (writes `inputs/occurrence/ndop.csv`; the total of records is in the file's
 header line → `occurrence.records_total`). Without an NDOP export add `--gbif` to `collect` (records within 1,5 km →
 `inputs/occurrence/gbif.csv`, then `occurrence.source: gbif`). GBIF includes

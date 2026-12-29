@@ -71,6 +71,18 @@ numbers), the height and footprint of the structure, which documents are require
 says), and the author's identity if no profile exists. Then proceed without further questions; make routine
 choices yourself and state them.
 
+**Starting from a plain folder of documents is the normal case.** You do not need a prepared `case.yaml`: read the folder, run
+`new-case`, and fill `case.yaml` yourself. Before the first phase say in one or two sentences what is missing and what that costs:
+- no authority's request (letter, výzva) → chapter 10 (requirements and where they are answered) stays an `[OVĚŘIT]` placeholder
+  and the numbered requirements are unknown; ask for the letter once, then continue without it;
+- no project documentation (PD) → dimensions, route, outfall, fencing, lighting, felling are `[OVĚŘIT: PD]`; never guess them;
+- no web tools (WebSearch/WebFetch) → legal text and Red-List status you cannot open stay `[OVĚŘIT]`, listed for the biologist;
+- no LibreOffice → the DOCX is built without PDF and without table-of-contents page numbers (Word: select all, F9).
+The case folder goes where the user's files are or in `./posudky/<case>/`; inputs are read in place (copy only what the build needs
+into `inputs/`: photographs, maps, drawings). Linear works (sewer, water main, cable): give `collect` the parcels of the whole route,
+omit `--vyska` unless a tall structure exists, draw the route as a LineString in `zamer_obrys.geojson`
+(see workflow.md, georeferencing), and check wet spots and biotopes along the line.
+
 Show the user a short plan at the start of each phase and, when a phase ends, one or two lines of result.
 At hand-over lead with the outcome (documents, pages, number of `[OVĚŘIT]` points), then the contradictions and
 gaps that need the biologist, then what was checked. Never claim a document is final: it is a draft for revision by

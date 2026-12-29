@@ -283,11 +283,14 @@ def title_page(doc, T):
     global KIND_LABEL
     kl = kicker.lower()
     KIND_LABEL = 'KRAJINNÝ RÁZ' if 'krajin' in kl else ('BIOLOGICKÉ POSOUZENÍ' if 'biolog' in kl else kicker.upper()[:40])
-    lines = [ps[i].text for i in range(4, 8) if ps[i].text.strip()]
-    status = ps[9].text
-    pb = ps[10]  # page-break paragraph stays
+    # the title page ends at the first page break; the paragraph before it is the draft-status line, the ones between the
+    # subject and the status are the title lines and the date (their number depends on case.yaml `title_lines`)
+    pb_i = next(i for i, p in enumerate(ps) if p._p.xpath('.//w:br[@w:type="page"]'))
+    status = ps[pb_i - 1].text
+    lines = [ps[i].text for i in range(4, pb_i - 1) if ps[i].text.strip()]
+    pb = ps[pb_i]  # page-break paragraph stays
     anchor = pb._p
-    for p in ps[:10]: remove(p)
+    for p in ps[:pb_i]: remove(p)
     kind = T["title"]
     W = 16.2
     def P(text="", **fmt):

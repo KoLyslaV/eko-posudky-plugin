@@ -9,12 +9,14 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py new-case <case_dir> --name "<záměr>" [--docs bp,kr,par67]   scaffold a case folder with case.yaml template
   eko.py collect <case_dir> --parcely "k.ú.: 1/1, st. 2" [--vyska 8.4] [--okruh 2000] [--krajina] [--gbif]
   eko.py ndop-import <case_dir> <ndop.md>        NDOP summary table (Markdown) -> inputs/occurrence/ndop.csv
+  eko.py georef <case_dir> --vertices | --image <situation.png> --anchors ... --polygon/--line ...   situation drawing -> footprint GeoJSON
   eko.py proximity <case_dir> [footprint.geojson] [radius_m]
   eko.py media <docx> <out_dir>                    extract photographs of an earlier document in order, with captions (media.json)
   eko.py analyze <case_dir>
   eko.py build <case_dir> [doc_id]
   eko.py check <case_dir> [doc_id]
 """
+import json
 import os
 import shutil
 import subprocess
@@ -42,10 +44,10 @@ def ensure_env():
         print(f"[eko] creating Python environment in {VENV} (one-time, takes a few minutes) ...", flush=True)
         HOME.mkdir(parents=True, exist_ok=True)
         venv.EnvBuilder(with_pip=True, clear=False).create(VENV)
-    if not stamp.exists() or stamp.read_text() != req.read_text():
+    if not stamp.exists() or stamp.read_text(encoding="utf-8") != req.read_text(encoding="utf-8"):
         print("[eko] installing Python packages ...", flush=True)
         subprocess.run([str(vpython()), "-m", "pip", "install", "-q", "-r", str(req)], check=True)
-        stamp.write_text(req.read_text())
+        stamp.write_text(req.read_text(encoding="utf-8"), encoding="utf-8")
 
 
 def run_script(script, *args):
@@ -79,12 +81,17 @@ def doctor():
             reachable = getattr(e, "code", None) is not None
             print(f"network {host}: {'ok (HTTP %s)' % e.code if reachable else 'NOT reachable – ' + str(e)[:80]}")
             ok &= reachable or "geology" in host     # ČGS (geology) is often blocked; the chapter then carries [OVĚŘIT]
-    print(f"author profile: {'present (' + str(PROFILE) + ')' if PROFILE.exists() else 'missing – run: eko.py profile --jmeno ... (see skill)'}")
+            if not reachable and "geology" in host:
+                print("   -> not fatal: geology, hydrogeology and mineral-resource facts cannot be fetched and will be marked [OVĚŘIT] in the document")
+    print(f"author profile: {'present (' + str(PROFILE) + ')' if PROFILE.exists() else 'missing – run: eko.py profile --jmeno "Jméno Příjmení" --adresa "Ulice 1, 100 00 Město" --ico 12345678 --autorizace "č. j. ..."'}")
     return 0 if ok else 1
 
 
 def profile(argv):
     import yaml
+    if argv and (argv[0] in ("-h", "--help") or len(argv) % 2 or not all(a.startswith("--") for a in argv[::2])):
+        print('usage: eko.py profile [--jmeno "..."] [--adresa "..."] [--ico "..."] [--autorizace "..."]   (no arguments: show the saved profile)')
+        return 0 if argv[0] in ("-h", "--help") else 2
     if argv:
         d = {}
         it = iter(argv)
@@ -144,19 +151,39 @@ def collect(argv):
     pc = [x for p in a.parcely for x in ("--parcely", p)]
     rc = run_script("collect/posudek_data.py", *pc, "--okruh", a.okruh, "--okruh-natura", a.okruh_natura, "--nazev", a.nazev, "--out", geo)
     if rc:
+        print("[eko] collect FAILED in the main geodata step (posudek_data.py): nothing else was run. Check the parcel numbers and the network (eko.py doctor).")
         return rc
+    problems = []
+    try:                                   # layers that could not be fetched are recorded by the data step; say it here, in plain words
+        chyby = (json.loads((geo / "data.json").read_text(encoding="utf-8")) or {}).get("chyby") or {}
+    except Exception:
+        chyby = {}
+    if chyby:
+        print(f"[eko] WARNING: {len(chyby)} data layer(s) were not available: {', '.join(sorted(chyby))}. "
+              "Facts from them will be marked [OVĚŘIT] in the document (see inputs/geodata/podklady.md, section 'Nedostupné vrstvy'). "
+              "Typical cause: a network that blocks the server (mapy.geology.cz = geology).")
+        problems.append("layers " + ", ".join(sorted(chyby)))
     footprint = geo / "zamer_parcely.geojson"
-    rc = run_script("proximity.py", footprint, case / "work" / "proximity.json")
+
+    def stage(name, *args):
+        r = run_script(*args)
+        if r:
+            print(f"[eko] WARNING: stage '{name}' failed (exit code {r}); see the messages above")
+            problems.append(f"stage {name}")
+        return r
+    stage("proximity", "proximity.py", footprint, case / "work" / "proximity.json")
     if a.vyska:
-        run_script("collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
-    run_script("collect/mapy.py", *pc, "--okruh", a.okruh, "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
-               "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
+        stage("visibility", "collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
+    stage("maps", "collect/mapy.py", *pc, "--okruh", a.okruh, "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
+          "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
     if a.gbif:
-        run_script("collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
+        stage("gbif", "collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
     if a.krajina:
-        run_script("collect/relief.py", "--parcely", ";".join(a.parcely), "--okruh", 1000, "--out", geo)
-        run_script("collect/krajina_prvky.py", footprint, geo / "krajina_prvky.json")
-    return rc
+        stage("relief", "collect/relief.py", "--parcely", ";".join(a.parcely), "--okruh", 1000, "--out", geo)
+        stage("landscape features", "collect/krajina_prvky.py", footprint, geo / "krajina_prvky.json")
+    print("[eko] collect finished" + (f" WITH PROBLEMS: {'; '.join(problems)}" if problems else " without problems") +
+          ". Next: georeference the situation drawing if the footprint is known (eko.py georef), then eko.py proximity and analyze.")
+    return 3 if any(x.startswith("stage") for x in problems) else 0
 
 
 def main():
@@ -183,6 +210,8 @@ def main():
         case = Path(args[0])
         fp = Path(args[1]) if len(args) > 1 else case / "inputs/geodata/zamer_parcely.geojson"
         return run_script("proximity.py", fp, case / "work/proximity.json", *(args[2:3] or []))
+    if cmd == "georef":
+        return run_script("georef.py", *args)
     if cmd == "ndop-import":      # eko.py ndop-import <case_dir> <ndop.md>
         return run_script("collect/ndop_import.py", args[1], Path(args[0]) / "inputs" / "occurrence" / "ndop.csv")
     if cmd == "media":
