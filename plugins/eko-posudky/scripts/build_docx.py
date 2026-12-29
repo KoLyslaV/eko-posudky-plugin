@@ -107,7 +107,7 @@ def parse_blocks(text):
             blocks.append(("h", lvl, ln[lvl:].strip()))
             i += 1
         elif ln.startswith("Tabulka:"):
-            m = re.match(r"Tabulka:\s*(.*?)(?:\s*\{#(\w+)\})?$", ln)
+            m = re.match(r"Tabulka:\s*(.*?)(?:\s*\{#([\w-]+)\})?$", ln)
             cap = (m.group(1), m.group(2))
             i += 1
         elif ln.startswith("|"):
@@ -355,8 +355,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
                                      f"figure keys are listed in work/figures.json, a table key is the {{#id}} of its 'Tabulka:' caption")
                 return str(table[m.group(1)])
             return f
-        t = re.sub(r"\{fig:(\w+)\}", one("figure", fig_no), t)
-        return re.sub(r"\{tab:(\w+)\}", one("table", tab_no), t)
+        t = re.sub(r"\{fig:([\w-]+)\}", one("figure", fig_no), t)
+        return re.sub(r"\{tab:([\w-]+)\}", one("table", tab_no), t)
 
     doc = Document()
     setup_styles(doc)
@@ -418,7 +418,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
     add_toc_block(doc, 'TOC \\o "1-3" \\h \\z \\u', front + toc_entries + tail, "TOC {lvl}")
     page_break(doc)
     doc.add_heading("Seznam zkratek", 1)
-    for a, d in (dcfg.get("abbr") or ABBR):
+    body = " ".join(str(b[2]) if b[0] == "h" else " ".join(map(str, b[1:])) for b in blocks)
+    for a, d in (dcfg.get("abbr") or [x for x in ABBR if x[0].split(",")[0].strip() in body]):     # default list: only abbreviations the text uses
         p = para("", after=1)
         add_runs(p, f"**{a}** – {d}")
     page_break(doc)

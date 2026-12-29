@@ -55,7 +55,7 @@ def _goto(page, url, n=4):
         except Exception:
             pass
         page.wait_for_timeout(4000)
-    raise RuntimeError('NDOP nedostupná: ' + url)
+    raise RuntimeError('portál NDOP neodpovídá (%s); zkuste to později nebo vložte export ručně' % url)
 
 
 LOGIN_URL = 'https://login.nature.cz/login.php?appid=59'

@@ -9,7 +9,7 @@
    hosts. Missing LibreOffice/poppler only means no PDF and a table of contents that Word must refresh (F9).
    Blocked hosts (typically `mapy.geology.cz`, `*.npu.cz`): note them; the affected chapters are marked
    `[OVĚŘIT]` (the layer could not be queried), never filled from another tool's export and never invented.
-2. Author profile (identity printed on the title page): `EKO profile` shows it; if missing, ask the user for
+2. Author profile (identity printed on the identification page and in the data on the author, not on the title page): `EKO profile` shows it; if missing, ask the user for
    name, address, IČO and authorisation (number of the § 67 decision) and save it with
    `EKO profile --jmeno "..." --adresa "..." --ico "..." --autorizace "..."`. It is stored once in
    `~/.eko-posudky/zpracovatel.yaml` and copied into each new case.
@@ -60,7 +60,7 @@ zamer_parcely.geojson), `work/proximity.json`, `inputs/kultura/` (visibility map
 with `--krajina` the relief and ZABAGED landscape features within 3 km (use it for landscape-character documents).
 The queries take several minutes (geodata ~1 min, visibility/relief/landscape features ~10 more); run them once,
 in the background (`nohup python3 ... collect ... > work/collect.log 2>&1 &`) and poll `inputs/geodata/` and the log
-(each stage prints a line). The last line is `[eko] collect finished …`; with `WITH PROBLEMS: …` and exit code 3 some stage failed (the cause is printed above; unavailable layers are listed in `inputs/geodata/podklady.md` and become `[OVĚŘIT]`); fix the cause or continue and say so. `--okruh` is the radius for protected interests, `--vis-okruh` the radius of the
+(each stage prints a line). The last line is `[eko] collect finished …`; `WITH PROBLEMS: …` lists unavailable layers, skipped parcels or failed stages, and only a failed stage gives exit code 3 (the cause is printed above; unavailable layers are listed in `inputs/geodata/podklady.md` and become `[OVĚŘIT]`); fix the cause or continue and say so. `--okruh` is the radius for protected interests, `--vis-okruh` the radius of the
 visibility analysis (default 3000 m with `--krajina`, otherwise `--okruh`); state the radius you used. If the real footprint of the works is smaller than the
 parcels (usual), draw it from the PD situation as GeoJSON in S-JTSK (EPSG:5514) into
 `inputs/geodata/zamer_obrys.geojson` and run `EKO proximity <case> <case>/inputs/geodata/zamer_obrys.geojson`

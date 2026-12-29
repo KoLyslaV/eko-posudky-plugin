@@ -326,6 +326,9 @@ def main():
         f.write(f"# Podklady z veřejných geodat ({DNES})\n\nZdroj: {src}\n\n")
         for h, t in T:
             f.write(f"## {h}\n\n{t}\n\n")
+        if G.MISSING:
+            f.write("## Parcely nenalezené v RÚIAN – [OVĚŘIT]\n\nTyto parcely z podkladů RÚIAN nezná (po vydání dokumentace mohly být sloučeny nebo přečíslovány); "
+                    "analýza je z ostatních parcel a z obrysu záměru. Ověřit v katastru nemovitostí: " + "; ".join(G.MISSING) + ".\n\n")
         if R["chyby"]:
             f.write("## Nedostupné vrstvy – [OVĚŘIT]\n\n" + "\n".join(f"- {k}: {v}" for k, v in R["chyby"].items()) + "\n")
     with open(os.path.join(a.out, "chranene_zajmy.md"), "w", encoding="utf-8") as f:
@@ -339,6 +342,7 @@ def main():
            for k, v in R.items() if k != "uses"}
     ser["uses"] = {k: [{**x["attrs"], "_vzdalenost_m": x["vzdalenost"], "_smer": x["smer"]} for x in v] for k, v in R["uses"].items()}
     ser["parcely"] = info
+    ser["nenalezene_parcely"] = list(G.MISSING)
     json.dump(ser, open(os.path.join(a.out, "data.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1, default=str)
     # the site itself (S-JTSK), reused by proximity.py, relief.py, krajina_prvky.py and the analysis step
     from shapely.geometry import mapping
