@@ -149,6 +149,17 @@ def query(page, ku_list, od, checks=()):
     return total, rows
 
 
+def _date(txt):
+    """Datum nálezu z NDOP („d.m.rrrr“, někdy s časem) jako datum; text bez celého data je nejstarší."""
+    m = re.match(r'\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})', txt or '')
+    return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else dt.date.min
+
+
+def _last(nalezy):
+    """Poslední nález podle data (ne podle textu: „4.3.2017“ je v textovém pořadí větší než „22.3.2025“)."""
+    return max(nalezy, key=lambda n: _date(n['od']))
+
+
 def parse(td):
     latin, _, cesky = td[4].partition('|')
     return {'id': td[1], 'latin': latin.strip(), 'cesky': cesky.strip(), 'lokalizace': td[5], 'od': td[6],
@@ -289,14 +300,14 @@ def main():
         for lat, v in sorted(vyz.items()):
             w.writerow([lat, v['cesky'], ','.join(sorted(v['kat'])), len(v['nalezy']),
                         '; '.join(sorted({n['lokalizace'] for n in v['nalezy']}))[:300],
-                        max(n['od'] for n in v['nalezy']), '; '.join(sorted({n['autor'] for n in v['nalezy']}))])
+                        _last(v['nalezy'])['od'].split()[0], '; '.join(sorted({n['autor'] for n in v['nalezy']}))])
     dnes = dt.date.today().strftime('%-d. %-m. %Y')
     with open(os.path.join(a.out, 'ndop.md'), 'w', encoding='utf-8') as f:
         f.write(f'# NDOP – {", ".join(a.ku)}, {a.od}–{dt.date.today().year} (dotaz {dnes})\n\n')
         f.write(f'Pozitivních nálezů: {total}. Kategorie: vyhl. č. 395/1992 Sb. (KO/SO/O), Červený seznam (CR/EN/VU/NT).\n\n')
         f.write('| Druh | Kategorie | Nálezů | Lokalizace (NDOP) | Poslední nález, autor |\n|-|-|-|-|-|\n')
         for lat, v in sorted(vyz.items(), key=lambda x: (min('KSO'.find(k[0]) if k in ('KO', 'SO', 'O') else 9 for k in x[1]['kat']), x[0])):
-            last = max(v['nalezy'], key=lambda n: dt.datetime.strptime(n['od'].split()[0], '%d.%m.%Y') if re.match(r'\d+\.\d+\.\d{4}', n['od']) else dt.datetime.min)
+            last = _last(v['nalezy'])
             lok = '; '.join(sorted({n['lokalizace'] for n in v['nalezy']}))
             f.write(f"| {v['cesky']} (*{lat}*) | {', '.join(sorted(v['kat']))} | {len(v['nalezy'])} | {lok[:160]} | {last['od']}, {last['autor']} |\n")
         nep = sorted({r['latin'] + ' – ' + r['cesky'] for r in krec.values() if kat.get(r['latin'], set()) & {'BL', 'GL', 'WL'}})
