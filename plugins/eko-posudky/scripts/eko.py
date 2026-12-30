@@ -20,6 +20,8 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py overeni <case_dir>                      the list of points to verify only (out/overeni.docx/pdf)
   eko.py law <case_dir> <act>|--standard [--date YYYY-MM-DD] [--par 83a]   current wording of an act from the e-Sbírka open data (cached, refreshed after 3 days)
   eko.py fetch <case_dir> <url> --id <label>     store a public page / PDF in the case with address, time and checksum (evidence for `verified`)
+  eko.py redlist <case_dir> "Latin name" ...    Red List category of species from the AOPK portal (stored, quotable)
+  eko.py links <url> [--grep text]               hyperlinks of a page (find the PDF of a plan, standard or list)
   eko.py find <case_dir> <id> "<phrase>"         passages of a stored source containing the phrase (to quote verbatim)
   eko.py sources <case_dir>                      what is stored in the case; eko.py refresh = refresh cached acts older than 3 days
 """
@@ -302,7 +304,7 @@ def main():
         return run_script("contradictions.py", *args)
     if cmd == "overeni":        # eko.py overeni <case_dir>: the list of points to verify only (build also writes it)
         return run_script("overeni.py", *args)
-    if cmd in ("law", "fetch", "find", "refresh"):
+    if cmd in ("law", "fetch", "find", "refresh", "links", "redlist"):
         return run_script("sources.py", cmd, *args)
     if cmd == "sources":
         return run_script("sources.py", "list", *args)

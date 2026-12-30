@@ -11,6 +11,8 @@ quote, so "verified" cannot be claimed without having fetched and read the sourc
         and refreshed when older than 3 days; the copy is stored in the case as inputs/sources/<id>.txt
   sources.py law <case> --standard                      the acts every assessment may cite (114/1992, 395/1992, 189/2013, 289/1995, 283/2021)
   sources.py fetch <case> <url> --id ID [--title T]      any public web page / PDF / JSON; stores the raw file and a text copy
+  sources.py redlist <case> "Latin name" ...            Red List category from the AOPK portal (stored as a source `redlist-<name>`)
+  sources.py links <url> [--grep text]                  hyperlinks of a page (to find the PDF of a plan, standard or list)
   sources.py find <case> <id> "<phrase>"                 show the passages of a stored source that contain the phrase
   sources.py list <case>                                 what is stored (id, title, address, retrieved, checksum)
   sources.py refresh                                     refresh every cached act older than 3 days
@@ -276,10 +278,16 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
     raw.write_bytes(body)
     text_file = None
     if ext == ".pdf":
+        t = folder / f"{sid}.txt"
         if shutil.which("pdftotext"):
-            t = folder / f"{sid}.txt"
             subprocess.run(["pdftotext", "-layout", str(raw), str(t)], check=False)
-            text_file = t.name if t.exists() and t.stat().st_size > 50 else None
+        if not (t.exists() and t.stat().st_size > 50):          # no poppler: pure-Python reader
+            try:
+                from pypdf import PdfReader
+                t.write_text("\n".join((pg.extract_text() or "") for pg in PdfReader(str(raw)).pages), encoding="utf-8")
+            except Exception as ex:
+                print(f"[fetch] no text from the PDF ({ex}); a scanned PDF cannot be quoted - OCR it or treat the point as unread")
+        text_file = t.name if t.exists() and t.stat().st_size > 50 else None
     elif ext in (".html", ".json", ".xml"):
         charset = re.search(r"charset=([\w-]+)", h.get("Content-Type") or "")
         s = body.decode(charset.group(1) if charset else "utf-8", errors="replace")
@@ -290,6 +298,76 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
                       "text_file": text_file, "sha256": sha256(raw), "bytes": len(body), "content_type": ctype})
     print(f"[fetch] {sid}: {len(body)//1024} kB {ctype}, text copy: {text_file or 'NONE (the quote check needs a text copy – scanned PDF? install poppler)'} -> {raw}")
     return 0
+
+
+class _Links(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links, self._href, self._text = [], None, []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a" and dict(attrs).get("href"):
+            self._href, self._text = dict(attrs)["href"], []
+
+    def handle_data(self, data):
+        if self._href is not None:
+            self._text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._href is not None:
+            self.links.append((re.sub(r"\s+", " ", "".join(self._text)).strip(), self._href))
+            self._href = None
+
+
+def cmd_links(url: str, grep: str | None) -> int:
+    """Hyperlinks of a page (text, absolute address), optionally filtered - to navigate a municipal or agency site without a browser."""
+    body, h = http_get(url, timeout=120)
+    charset = re.search(r"charset=([\w-]+)", h.get("Content-Type") or "")
+    p = _Links()
+    p.feed(body.decode(charset.group(1) if charset else "utf-8", errors="replace"))
+    seen, n = set(), 0
+    for text, href in p.links:
+        full = urllib.parse.urljoin(url, href)
+        if full in seen or full.startswith(("javascript:", "mailto:")):
+            continue
+        seen.add(full)
+        if grep and fold(grep) not in fold(text + " " + full):
+            continue
+        print(f"{text[:90]:90s} {full}")
+        n += 1
+    print(f"[links] {n} link(s)")
+    return 0 if n else 1
+
+
+REDLIST = "https://portal23.nature.cz/redlist/v_cis_redlist.php?promka={q}&but_action=Vyhledat"
+
+
+def cmd_redlist(case: Path, names: list) -> int:
+    """Red List category of each species from the AOPK Red List portal (the 2017 national lists); the result page is stored as a source
+    (`redlist-<name>`), so a `verified` record can quote the row: 'Euphorbia falcata | pryšec srpovitý | VU | Cévnaté rostliny'."""
+    folder = case / "inputs" / "sources"
+    folder.mkdir(parents=True, exist_ok=True)
+    rc = 0
+    for name in names:
+        url = REDLIST.format(q=urllib.parse.quote_plus(name))
+        body, _ = http_get(url, timeout=120)
+        page = body.decode("utf-8", errors="replace")
+        rows = []
+        for tr in re.findall(r"<TR class=row[^>]*>(.*?)</TR>", page, re.S | re.I):
+            cells = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<TD[^>]*>(.*?)</TD>", tr, re.S | re.I)]
+            if len(cells) >= 5:
+                rows.append(" | ".join(cells[1:5]))      # latin | czech | category | group
+        sid = "redlist-" + re.sub(r"[^a-z0-9]+", "-", fold(name)).strip("-")
+        text = "\n".join(rows)
+        txt = folder / f"{sid}.txt"
+        txt.write_text(text, encoding="utf-8")
+        save_entry(case, {"id": sid, "kind": "web", "title": f"Červené seznamy AOPK ČR – hledání „{name}“", "url": url, "retrieved_at": now_iso(),
+                          "file": txt.name, "text_file": txt.name, "sha256": sha256(txt), "bytes": txt.stat().st_size, "content_type": "text/plain",
+                          "origin": "result page of portal23.nature.cz/redlist reduced to its rows"})
+        hit = [r for r in rows if fold(r).startswith(fold(name))]
+        print(f"[redlist] {name}: " + ("; ".join(hit) if hit else ("rows: " + "; ".join(rows[:3]) if rows else "NOT FOUND in the Red Lists (not listed = not threatened / or another spelling)")) + f"  [{sid}]")
+        rc = rc or (0 if rows else 1)
+    return rc
 
 
 def cmd_find(case: Path, sid: str, phrase: str) -> int:
@@ -439,6 +517,11 @@ def main(argv: list) -> int:
         if not sid:
             sys.exit("fetch: --id is required (a short label, e.g. uzemni-plan)")
         return cmd_fetch(Path(rest[0]), rest[1], sid, title)
+    if cmd == "redlist":
+        return cmd_redlist(Path(rest[0]), rest[1:])
+    if cmd == "links":
+        grep = opt("--grep")
+        return cmd_links(rest[0], grep)
     if cmd == "find":
         return cmd_find(Path(rest[0]), rest[1], " ".join(rest[2:]))
     if cmd == "list":
