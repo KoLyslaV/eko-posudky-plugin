@@ -69,7 +69,7 @@ def _frame(uzemi, okruh, title, zdroj, kruhy=(1000,)):
                     bbox=dict(fc="white", ec="none", alpha=0.7, pad=1))
     ax.set_title(title, fontsize=10, loc="left")
     fig.text(0.01, 0.005, zdroj, fontsize=6.5, color="#444")
-    ax.annotate("S", xy=(0.95, 0.95), xytext=(0.95, 0.88), xycoords="axes fraction", textcoords="axes fraction",
+    ax.annotate("sever", xy=(0.95, 0.95), xytext=(0.95, 0.88), xycoords="axes fraction", textcoords="axes fraction",
                 ha="center", fontsize=9, arrowprops=dict(arrowstyle="-|>", color="#333"))
     return fig, ax
 

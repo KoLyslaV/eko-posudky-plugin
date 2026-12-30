@@ -420,7 +420,8 @@ def fix_toc_pages(out, doc_path):
     d = Document(str(doc_path)); pdf = B.to_pdf(Path(doc_path))
     ents = [p for p in d.paragraphs if p.style.name in ("TOC 1", "TOC 2", "TOC 3", "Table of Figures") and "\t" in p.text]
     titles = [p.text.split("\t")[0] for p in ents]
-    pages = B.read_pages(pdf, {"headings": [("x", t) for t in titles], "captions": []})
+    caps = [t for t in titles if re.match(r"(Obrázek|Tabulka) \d+", t)]       # captions are located by their beginning (the rendered line may carry the source after it)
+    pages = B.read_pages(pdf, {"headings": [("x", t) for t in titles if t not in caps], "captions": caps})
     for p, t in zip(ents, titles):
         if t in pages:
             for r in reversed(p.runs):

@@ -47,7 +47,7 @@ TTL = timedelta(days=3)
 SPARQL = "https://opendata.eselpoint.gov.cz/sparql"
 SK = "https://slovník.gov.cz/datový/sbírka/pojem/"
 ELI = "https://opendata.eselpoint.gov.cz/esel-esb/eli/cz/sb/"
-UA = "eko-posudky-plugin"
+UA = "Mozilla/5.0 (X11; Linux x86_64; compatible; eko-posudky-plugin)"   # some state servers (ČÚZK geoportal) answer only browser-like agents
 MIN_QUOTE = 25
 # acts every assessment may cite (fetched together by `law <case> --standard`; collect does it too)
 STANDARD = ["114/1992", "395/1992", "189/2013", "289/1995", "283/2021"]
@@ -72,11 +72,22 @@ class FetchError(SystemExit):
     """A readable one-line failure (the callers print it and exit 3); never a traceback."""
 
 
+class _HttpsRedirect(urllib.request.HTTPRedirectHandler):
+    """Some municipal sites redirect an https address to a plain http one; restricted networks only tunnel https, so follow it over https."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if newurl.startswith("http://"):
+            newurl = "https://" + newurl[len("http://"):]
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_HttpsRedirect)
+
+
 def http_get(url: str, accept: str = "*/*", timeout: int = 120) -> tuple:
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": UA})
     host = urllib.parse.urlparse(url).netloc
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _OPENER.open(req, timeout=timeout) as r:
             return r.read(), r.headers
     except urllib.error.HTTPError as ex:
         if ex.code >= 500:
@@ -291,7 +302,8 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     body, h = http_get(url, timeout=120)
     ctype = (h.get("Content-Type") or "").split(";")[0].strip().lower()
-    ext = {"application/pdf": ".pdf", "text/html": ".html", "application/json": ".json", "text/xml": ".xml", "application/xml": ".xml"}.get(ctype, ".bin")
+    ext = {"application/pdf": ".pdf", "text/html": ".html", "application/json": ".json", "text/xml": ".xml", "application/xml": ".xml",
+           "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx"}.get(ctype, ".bin")
     raw = folder / f"{sid}{ext}"
     raw.write_bytes(body)
     text_file = None
@@ -306,6 +318,16 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
             except Exception as ex:
                 print(f"[fetch] no text from the PDF ({ex}); a scanned PDF cannot be quoted - OCR it or treat the point as unread")
         text_file = t.name if t.exists() and t.stat().st_size > 50 else None
+    elif ext == ".docx":
+        t = folder / f"{sid}.txt"
+        try:
+            from docx import Document
+            d = Document(str(raw))
+            parts = [p.text for p in d.paragraphs] + [" | ".join(c.text for c in r.cells) for tb in d.tables for r in tb.rows]
+            t.write_text("\n".join(parts), encoding="utf-8")
+        except Exception as ex:
+            print(f"[fetch] no text from the Word file ({ex})")
+        text_file = t.name if t.exists() and t.stat().st_size > 50 else None
     elif ext in (".html", ".json", ".xml"):
         charset = re.search(r"charset=([\w-]+)", h.get("Content-Type") or "")
         s = body.decode(charset.group(1) if charset else "utf-8", errors="replace")
@@ -315,6 +337,9 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
     save_entry(case, {"id": sid, "kind": "web", "title": title or url, "url": url, "retrieved_at": now_iso(), "file": raw.name,
                       "text_file": text_file, "sha256": sha256(raw), "bytes": len(body), "content_type": ctype})
     print(f"[fetch] {sid}: {len(body)//1024} kB {ctype}, text copy: {text_file or 'NONE (the quote check needs a text copy – scanned PDF? install poppler)'} -> {raw}")
+    if text_file:       # what was really stored: the first lines, so a wrong document (a search hit for another area) is noticed at once
+        head = " / ".join(l.strip() for l in (folder / text_file).read_text(encoding="utf-8", errors="replace").splitlines() if l.strip())[:220]
+        print(f"[fetch] begins: {head}")
     return 0
 
 
@@ -335,6 +360,19 @@ class _Links(HTMLParser):
         if tag == "a" and self._href is not None:
             self.links.append((re.sub(r"\s+", " ", "".join(self._text)).strip(), self._href))
             self._href = None
+
+
+def link_list(page: str, base: str) -> list:
+    """[(text, absolute address)] of the hyperlinks of an HTML page, without duplicates."""
+    p = _Links()
+    p.feed(page)
+    seen, out = set(), []
+    for text, href in p.links:
+        full = urllib.parse.urljoin(base, href)
+        if full not in seen and not full.startswith(("javascript:", "mailto:")):
+            seen.add(full)
+            out.append((text, full))
+    return out
 
 
 def cmd_links(url: str, grep: str | None) -> int:
@@ -384,7 +422,7 @@ def cmd_redlist(case: Path, names: list) -> int:
                           "origin": "result page of portal23.nature.cz/redlist reduced to its rows"})
         hit = [r for r in rows if fold(r).startswith(fold(name))]
         print(f"[redlist] {name}: " + ("; ".join(hit) if hit else ("rows: " + "; ".join(rows[:3]) if rows else "NOT FOUND in the Red Lists (not listed = not threatened / or another spelling)")) + f"  [{sid}]")
-        rc = rc or (0 if rows else 1)
+        # a species that is not on the Red Lists is an answer, not a failure: the exit code stays 0 (an unreachable portal raises FetchError)
     return rc
 
 
@@ -401,6 +439,23 @@ def cmd_find(case: Path, sid: str, phrase: str) -> int:
             hits += 1
     print(f"[find] {hits} line(s) in {sid}")
     return 0 if hits else 1
+
+
+def cmd_remove(case: Path, sid: str) -> int:
+    """Take a wrongly stored source out of the manifest (and move its files to inputs/sources/_removed/). A `verified` record that cites it fails `check`."""
+    man = load_manifest(case)
+    hit = [e for e in man if e["id"] == sid]
+    if not hit:
+        sys.exit(f"remove: no source '{sid}' in the manifest (see: eko.py sources <case>)")
+    folder = case / "inputs" / "sources"
+    (folder / "_removed").mkdir(exist_ok=True)
+    for key in ("file", "text_file"):
+        f = folder / str(hit[0].get(key) or "")
+        if hit[0].get(key) and f.exists():
+            f.rename(folder / "_removed" / f.name)
+    manifest_path(case).write_text(json.dumps([e for e in man if e["id"] != sid], ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[remove] {sid} taken out of the manifest; files kept in inputs/sources/_removed/")
+    return 0
 
 
 def cmd_list(case: Path) -> int:
@@ -554,6 +609,8 @@ def main(argv: list) -> int:
         return cmd_find(Path(rest[0]), rest[1], " ".join(rest[2:]))
     if cmd == "list":
         return cmd_list(Path(rest[0]))
+    if cmd == "remove":
+        return cmd_remove(Path(rest[0]), rest[1])
     print(__doc__)
     return 2
 

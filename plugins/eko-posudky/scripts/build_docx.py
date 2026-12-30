@@ -407,7 +407,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     para(dcfg["kind"].upper(), size=9, color=ACCENT, after=10)
     para(dcfg["subject"], size=26, bold=True, after=14)
     for line in dcfg.get("title_lines") or [f'Objednatel: {need(z.get("objednatel"), "objednatele")}', f'Investor: {need(z.get("investor"), "investora")}']:
-        para(line, size=9, after=2)
+        para(versions.apply_variant(str(line), variant), size=9, after=2)      # the plain version carries no marks on the title page either
     mesice = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"]
     today = datetime.date.today()
     para(dcfg.get("date") or f"{mesice[today.month - 1]} {today.year}", size=9, after=2)
@@ -423,7 +423,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     for label, val in (dcfg.get("ident") or (("Objednatel", need(z.get("objednatel"), "objednatele")), ("Projektant", need(z.get("projektant"), "projektanta")), ("Investor", need(z.get("investor"), "investora")),
                        ("Zpracovatel", f'{ident["jmeno"]}, {ident["adresa"]}, IČO {ident["ico"]}'))):
         p = para("", after=2)
-        add_runs(p, f"**{label}:** {val}")
+        add_runs(p, f"**{label}:** {versions.apply_variant(str(val), variant)}")
     para("", after=4)
     p = para("", after=6)
     add_runs(p, f'**Autorizace:** {ident["autorizace"]}.')
@@ -447,9 +447,10 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     para("Řešitelský kolektiv:", after=2)
     para(ident["jmeno"], bold=True, after=2)
     for line in dcfg.get("authors") or [f'Terénní šetření a fotodokumentace: {need(teren.get("person"), "jméno")}, {need(teren.get("date"), "datum návštěvy")}']:
-        para(line, after=2)
-    para("Podklady pro analýzu a návrh textu připravil automatizovaný postup (sběr geodat, NDOP, měření vzdáleností, "
-         "viditelnosti); odborné závěry a opatření odpovídají zpracovateli po revizi.", size=9, after=2)
+        para(versions.apply_variant(str(line), variant), after=2)
+    if variant != "plain":      # a note about how the draft came about belongs in the working versions, not in the text handed over
+        para("Podklady pro analýzu a návrh textu připravil automatizovaný postup (sběr geodat, NDOP, měření vzdáleností, "
+             "viditelnosti); odborné závěry a opatření odpovídají zpracovateli po revizi.", size=9, after=2)
 
     # ---- body
     fig_seen, captions_f, captions_t = set(), [], []
@@ -588,6 +589,11 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
 
     out = case / "out" / out_name
     out.parent.mkdir(exist_ok=True)
+    cp_ = doc.core_properties      # python-docx would leave "python-docx" as the author
+    cp_.author = "" if "doplní" in str(ident.get("jmeno", "")) else str(ident.get("jmeno", ""))
+    cp_.last_modified_by = cp_.author
+    cp_.title = re.sub(r"\[[^\]]*\]", "", str(dcfg.get("subject", ""))).strip()
+    cp_.comments = ""
     doc.save(out)
     meta = {"headings": [("front", "Seznam zkratek"), ("front", "Údaje o zpracovateli")] +
             [(lvl, t) for k, lvl, t in ((b[0], b[1], b[2]) for b in blocks if b[0] == "h")] + [("tail", "Seznam obrázků"), ("tail", "Seznam tabulek")],

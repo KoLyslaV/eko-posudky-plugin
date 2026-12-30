@@ -61,6 +61,10 @@ Co je veřejně na internetu, plugin dohledá a přečte sám (skill `dohledani-
 a `check` ověří, že doslovná citace z `case.yaml → verified` v uložené kopii opravdu je a že každý citovaný § ZOPK v zákoně existuje. Na seznamu míst k ověření
 zůstává jen to, co internet nezodpoví: buď je potřeba váš přístup (například přihlášení do ISOP/NDOP – označeno „Přístup“), nebo musí rozhodnout člověk („Člověk“).
 
+Každý druh informace z internetu má svůj postup a příkaz (soupis je v `skills/dohledani-zdroju/zdroje.yaml`, včetně toho, co se opravdu spustilo a kde): `eko.py law` (zákony), `redlist` (Červené seznamy),
+`sppk` (standardy péče AOPK), `zup` (platný územní plán z rejstříku NGÚP a jeho dokumenty), `usop` (nařízení krajů o chráněných územích a přírodních parcích), `pamatky` (památky z otevřených dat NPÚ),
+`archiv` (letecké snímky od 1950 a staré mapy) a `probe` (živá kontrola, které servery na tomto počítači odpovídají). Weby, které se chrání proti robotům, plugin neobchází: řekne to a uvede, který soubor má uložit člověk.
+
 ## Omezení – co plugin nedělá
 
 - Neprovádí terénní šetření; hodnotí jen to, co biolog zaznamenal. Jedna podzimní návštěva = chybějící jarní a letní

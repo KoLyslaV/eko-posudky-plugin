@@ -23,6 +23,12 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py redlist <case_dir> "Latin name" ...    Red List category of species from the AOPK portal (stored, quotable)
   eko.py links <url> [--grep text]               hyperlinks of a page (find the PDF of a plan, standard or list)
   eko.py find <case_dir> <id> "<phrase>"         passages of a stored source containing the phrase (to quote verbatim)
+  eko.py archiv <case_dir> [--pad 500]           archive orthophotos 1998-2023 of the site (ČÚZK), stored and listed as sources
+  eko.py zup <case_dir> [--no-download]          zoning plan of the municipality: which plan is in force (NGÚP register), then its documents
+  eko.py pamatky <case_dir>                      monuments, reserves, zones, protection zones of the municipality (NPÚ open data): catalogue numbers, addresses
+  eko.py usop <case_dir>                         decrees of protected areas and nature parks near the site (regional gazette)
+  eko.py sppk [list | <code> --case <case_dir> [--en] | refresh]   AOPK care standards: catalogue, fetch one by code (A01002), rebuild catalogue
+  eko.py probe [--only id,id]                    live check of every public source on THIS computer (what answers, what is blocked)
   eko.py sources <case_dir>                      what is stored in the case; eko.py refresh = refresh cached acts older than 3 days
 """
 import json
@@ -118,6 +124,9 @@ def profile(argv):
 
 def new_case(argv):
     import yaml
+    if not argv or argv[0].startswith("-"):
+        print('usage: eko.py new-case <case_dir> --name "<záměr>" [--docs bp,kr,par67]   (the case folder name must not start with "-")')
+        return 2
     case = Path(argv[0])
     name = argv[argv.index("--name") + 1] if "--name" in argv else case.name
     for d in ("inputs/geodata", "inputs/kultura", "inputs/occurrence", "inputs/fusion", "inputs/photos", "inputs/pd", "work", "content", "out"):
@@ -129,7 +138,7 @@ def new_case(argv):
         zp = yaml.safe_dump({"zpracovatel": {k: prof.get(k, "") for k in ("jmeno", "adresa", "ico", "autorizace")}}, allow_unicode=True)
         tpl = tpl.replace("__ZPRACOVATEL__", zp.rstrip())
     else:
-        tpl = tpl.replace("__ZPRACOVATEL__", "zpracovatel: {jmeno: '', adresa: '', ico: '', autorizace: ''}   # TODO: eko.py profile --jmeno ...")
+        tpl = tpl.replace("__ZPRACOVATEL__", "zpracovatel: {jmeno: 'doplní autorizovaná osoba', adresa: '', ico: '', autorizace: 'doplní autorizovaná osoba'}   # no author profile on this computer: eko.py profile --jmeno ... (the documents are a draft for that person)")
     docs = argv[argv.index("--docs") + 1].split(",") if "--docs" in argv else []
     if docs:        # documents.<id> with the required outline of each type (bp, kr, par67)
         types = yaml.safe_load((ROOT / "skills/posudek/references/outlines.yaml").read_text(encoding="utf-8"))
@@ -249,9 +258,18 @@ def collect(argv):
     stage("proximity", "proximity.py", footprint, case / "work" / "proximity.json")
     if a.vyska:
         stage("visibility", "collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
-    stage("maps", "collect/mapy.py", *pc, "--okruh", a.okruh, "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
+    stage("maps", "collect/mapy.py", *pc, "--okruh", (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
           "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
     stage("laws", "sources.py", "law", case, "--standard")     # current wording of the acts the text will cite; a failure is reported, not fatal
+
+    def source(name, *args):                # public sources read by procedure (see skills/dohledani-zdroju): a miss is a gap to report, not a failed stage
+        if run_script("playbooks.py", *args):
+            problems.append(f"source not obtained: {name}")
+    source("decrees of protected areas and nature parks", "usop", case)
+    source("zoning plan", "zup", case)
+    source("monuments (NPÚ open data)", "pamatky", case)
+    if a.krajina:
+        source("archive orthophotos", "archiv", case)
     if a.gbif:
         stage("gbif", "collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
     if a.ndop:
@@ -306,7 +324,13 @@ def main():
         return run_script("overeni.py", *args)
     if cmd in ("law", "fetch", "find", "refresh", "links", "redlist"):
         return run_script("sources.py", cmd, *args)
+    if cmd in ("archiv", "zup", "usop", "sppk", "pamatky"):
+        return run_script("playbooks.py", cmd, *args)
+    if cmd == "probe":
+        return run_script("probe.py", *args)
     if cmd == "sources":
+        if "--remove" in args:      # eko.py sources <case> --remove <id>
+            return run_script("sources.py", "remove", args[0], args[args.index("--remove") + 1])
         return run_script("sources.py", "list", *args)
     if cmd in ("build", "check"):
         return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)
