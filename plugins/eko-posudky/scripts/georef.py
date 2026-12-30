@@ -99,13 +99,24 @@ def main():
         px = tuple(float(v) for v in left.strip().split(","))
         right = right.strip()
         if re.fullmatch(r"v\d+", right):
+            if int(right[1:]) >= len(verts):
+                ap.error(f"anchor {right} does not exist: the polygon has vertices v0..v{len(verts) - 1}")
             w = verts[int(right[1:])]
         else:
             w = tuple(float(v) for v in right.split(","))
         anchors.append((px, w))
     if len(anchors) < 2:
-        ap.error("at least 2 anchors are needed (3 or more recommended: the residual shows whether they agree)")
+        ap.error("at least 2 anchors are needed (4 or more spread over the drawing recommended: the residual shows whether they agree)")
     fwd, inv, rms = fit(anchors)
+    pts = np.array([a[0] for a in anchors], float)
+    if len(anchors) >= 3:      # three anchors fit exactly (RMS 0 proves nothing) and near-collinear ones stretch the drawing across the line
+        c = pts - pts.mean(axis=0)
+        sv = np.linalg.svd(c, compute_uv=False)
+        if sv[1] < 0.15 * sv[0]:
+            print("WARNING: the anchors lie almost on one line - the transform is unreliable across it (the footprint may be skewed). "
+                  "Use at least 4 anchors spread over the drawing, not along one edge.")
+        elif len(anchors) == 3:
+            print("NOTE: three anchors fit exactly, so the RMS below says nothing about accuracy; with 4 or more spread anchors it does.")
     print(f"anchors: {len(anchors)}; residual RMS {rms:.2f} m" + ("  <- LARGE: re-check the anchor pixel positions" if rms > 3 else ""))
     geoms = []
     for s in a.polygon:

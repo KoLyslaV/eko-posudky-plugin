@@ -14,8 +14,16 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py proximity <case_dir> [footprint.geojson] [radius_m]
   eko.py media <docx> <out_dir>                    extract photographs of an earlier document in order, with captions (media.json)
   eko.py analyze <case_dir>
-  eko.py build <case_dir> [doc_id]
+  eko.py build <case_dir> [doc_id]               the three versions of the document (with marks / without contradictions / plain text) and the two lists
   eko.py check <case_dir> [doc_id]
+  eko.py rozpory <case_dir>                      the list of contradictions only (out/rozpory.docx/pdf)
+  eko.py overeni <case_dir>                      the list of points to verify only (out/overeni.docx/pdf)
+  eko.py law <case_dir> <act>|--standard [--date YYYY-MM-DD] [--par 83a]   current wording of an act from the e-Sbírka open data (cached, refreshed after 3 days)
+  eko.py fetch <case_dir> <url> --id <label>     store a public page / PDF in the case with address, time and checksum (evidence for `verified`)
+  eko.py redlist <case_dir> "Latin name" ...    Red List category of species from the AOPK portal (stored, quotable)
+  eko.py links <url> [--grep text]               hyperlinks of a page (find the PDF of a plan, standard or list)
+  eko.py find <case_dir> <id> "<phrase>"         passages of a stored source containing the phrase (to quote verbatim)
+  eko.py sources <case_dir>                      what is stored in the case; eko.py refresh = refresh cached acts older than 3 days
 """
 import json
 import os
@@ -125,6 +133,10 @@ def new_case(argv):
     docs = argv[argv.index("--docs") + 1].split(",") if "--docs" in argv else []
     if docs:        # documents.<id> with the required outline of each type (bp, kr, par67)
         types = yaml.safe_load((ROOT / "skills/posudek/references/outlines.yaml").read_text(encoding="utf-8"))
+        unknown = [d for d in docs if d not in types]
+        if unknown:
+            sys.exit(f"[eko] new-case: unknown document type {', '.join(unknown)}; available: {', '.join(types)} "
+                     "(posudek ptáků a netopýrů has no verified outline yet: use bp or ask the biologist for a sample structure)")
         block = {d: {"kind": types[d]["kind"], "subject": name, "short": f"{name} – {d.upper()}", "date": "", "status": "Pracovní verze k revizi autorizovanou osobou",
                      "outline": types[d]["outline"]} for d in docs}
         head, _, rest = tpl.partition("documents:")
@@ -239,6 +251,7 @@ def collect(argv):
         stage("visibility", "collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
     stage("maps", "collect/mapy.py", *pc, "--okruh", a.okruh, "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
           "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
+    stage("laws", "sources.py", "law", case, "--standard")     # current wording of the acts the text will cite; a failure is reported, not fatal
     if a.gbif:
         stage("gbif", "collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
     if a.ndop:
@@ -287,6 +300,14 @@ def main():
         return run_script("collect/docx_media.py", *args)
     if cmd == "analyze":
         return run_script("analyze_base.py", args[0])
+    if cmd == "rozpory":        # eko.py rozpory <case_dir>: the list of contradictions only (build also writes it)
+        return run_script("contradictions.py", *args)
+    if cmd == "overeni":        # eko.py overeni <case_dir>: the list of points to verify only (build also writes it)
+        return run_script("overeni.py", *args)
+    if cmd in ("law", "fetch", "find", "refresh", "links", "redlist"):
+        return run_script("sources.py", cmd, *args)
+    if cmd == "sources":
+        return run_script("sources.py", "list", *args)
     if cmd in ("build", "check"):
         return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)
     print(f"unknown command {cmd}\n{__doc__}")

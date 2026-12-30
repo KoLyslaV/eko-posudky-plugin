@@ -1,7 +1,7 @@
 # case.yaml - everything the biologist knows that no public database holds. Every value carries its source.
 # Do not invent: an unknown value stays empty and goes to `known_gaps`. Dates as written in the documents.
-case: {id: "", name: "__NAME__"}
-analysis_date: ""          # date of the live data queries, e.g. "29. 12. 2026"
+case: {id: "", name: "__NAME__"}      # id: optional short label (folder name is fine); nothing depends on it
+analysis_date: ""          # date of the live data queries, "d. m. rrrr" (system clock)
 
 zamer:                     # the project, from the project documentation (PD) and the client's request
   nazev: "__NAME__"
@@ -22,7 +22,7 @@ teren:                     # field work (what really happened, not what is usual
 __ZPRACOVATEL__
 
 parcely_role: {}           # "926/2": "what the PD does on this parcel"
-documents:                 # one entry per document to produce (see references/document-types.md)
+documents:                 # one entry per document to produce (ids: bp, kr, par67; headings in references/outlines.yaml)
   main:
     kind: "Biologické posouzení"      # shown on the title page
     subject: "__NAME__"
@@ -36,11 +36,12 @@ flora: []                  # [český název, latinsky, status (KO/SO/O/invazní
 fauna: []                  # [druh, latinsky, status, poznámka]  (only what was OBSERVED; potential species belong to the text)
 dreviny: {druhy: [], stromy: []}      # stromy: {c, druh, prumer, obvod, pozn}
 occurrence: {}             # NDOP / GBIF block, see references/case-yaml.md
-fusion: {}                 # {doc_id: "inputs/fusion/export.docx"} if an ATI Fusion export exists
+fusion: {}                 # {doc_id: "inputs/fusion/export.docx"} if a reference export exists
 drawings: {}               # {key: {file: "x.pdf", page: 1, caption: "..."}}  (files in inputs/pd)
 figures: {}                # any other figure: {key: {file: "photos/x.png", caption: "...", source: "..."}}
 kr: {}                     # {height_m, viewpoints: [{id, label, ref: <feature id>, type}]}  (landscape-character documents)
 
-contradictions: []         # [["title", "what sources say and which value the document uses"]]  -> review notes
+contradictions: []         # [{title, sources, used, why_used, cause, resolve, docs: [bp], not_in_text: ["rejected value"]}]  -> list of contradictions (out/rozpory.pdf); see case-yaml.md
+verify: []                 # [{title, match: ["substring of the mark"], why_unknown, where_to_find, in_plain, docs: [bp], not_in_plain: ["guessed value"]}]  -> list of points to verify (out/overeni.pdf); see case-yaml.md
 known_gaps: []             # strings: what is missing and who must supply it
 checks: {}                 # {distances: [{layer, rank, label}], must_contain: [{text}]}

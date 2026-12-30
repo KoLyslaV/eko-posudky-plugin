@@ -47,22 +47,35 @@ s podklady. Claude se zeptá jen na to, co v podkladech nenajde (parcely, výšk
 vaše identifikační údaje – ty se uloží jednou). Případ vzniká ve složce `<případ>/` (podklady `inputs/`, pracovní
 data `work/`, kapitoly `content/`, výstup `out/`).
 
-Výstup: `out/<dokument>.docx` (+ `.pdf`) a `out/review-notes-<dokument>.md` – seznam bodů `[OVĚŘIT]`, rozporů mezi
-zdroji a chybějících podkladů, které musí vyřešit biolog.
+Výstup: každý dokument ve třech verzích (PDF i DOCX):
+- `out/<dokument>-s-rozpory.pdf` – rozpory mezi podklady jsou označeny přímo v textu jako `[OVĚŘIT: rozpor – …]` a žlutě jsou i ostatní místa k ověření;
+- `out/<dokument>-bez-rozporu.pdf` – stejný text bez rozporů: stojí v něm jen ta varianta, která je podle zpracovatele pravděpodobnější (místa k ověření zůstávají označena);
+- `out/<dokument>-cisty-text.pdf` – čistý text bez jakýchkoli značek; kde by prosté vypuštění značky nechalo neověřené tvrzení znít jako ověřené, je to řečeno obyčejnou větou („v podkladech není doloženo“).
+
+K nim dva seznamy pro celý případ: `out/rozpory.pdf` (co říkají zdroje, kterou hodnotu text používá a proč, proč rozpor vznikl a jak ho vyřešit) a
+`out/overeni.pdf` (místa k ověření: kde se v textu projeví, proč to nevíme, kde to zjistit a jak to čte čistý text; na konci oddíl „Dohledáno z veřejných zdrojů“ s adresou, datem
+stažení a doslovnou citací). Dále `out/review-notes-<dokument>.md` s body `[OVĚŘIT]` a chybějícími podklady.
+
+Co je veřejně na internetu, plugin dohledá a přečte sám (skill `dohledani-zdroju`): znění zákonů a vyhlášek z otevřených dat e-Sbírky (bez klíče, ukládá se do
+`~/.eko-posudky/cache` a po 3 dnech se obnoví), parcely z RÚIAN, vrstvy AOPK a další. Kopie zdroje se uloží do případu (`inputs/sources/`) s adresou, časem a kontrolním součtem
+a `check` ověří, že doslovná citace z `case.yaml → verified` v uložené kopii opravdu je a že každý citovaný § ZOPK v zákoně existuje. Na seznamu míst k ověření
+zůstává jen to, co internet nezodpoví: buď je potřeba váš přístup (například přihlášení do ISOP/NDOP – označeno „Přístup“), nebo musí rozhodnout člověk („Člověk“).
 
 ## Omezení – co plugin nedělá
 
 - Neprovádí terénní šetření; hodnotí jen to, co biolog zaznamenal. Jedna podzimní návštěva = chybějící jarní a letní
   sezóna je v posudku výslovně uvedena a vede k opatření (kontrolní průzkum).
 - Nenahrazuje autorizovanou osobu: klasifikace znaků krajinného rázu, stupně vlivu a závěr jsou návrh.
-- Čísla paragrafů zákona č. 114/1992 Sb. je nutné před podpisem ověřit v aktuálním znění (e-Sbírka z cloudu nejde).
+- Znění zákonů plugin čte z otevřených dat e-Sbírky; že citovaný paragraf existuje, hlídá `check`, že je to ten správný pro dané tvrzení, posoudí autorizovaná osoba. Placené normy (ČSN) stáhnout nelze.
 - Data případu (podklady klienta) do pluginu ani do gitu nepatří.
 
 ## Obsah
 
-- `skills/posudek/` – postup a odborná pravidla (SKILL.md, `references/`)
+- `skills/posudek/` – postup a odborná pravidla (`SKILL.md` s neměnnými pravidly a fázemi, `references/` se čtou po fázích a podle typu dokumentu)
+- `skills/dohledani-zdroju/` – kde a jak dohledat veřejné zdroje, jak je uložit a doložit, že byly přečteny
+- `agents/posudek-reviewer.md` – nezávislý kontrolor: před předáním znovu přečte kapitoly proti datům (jen čte a hlásí, nic neupravuje)
 - `scripts/eko.py` – jediný vstup pro všechny deterministické kroky (`doctor`, `profile`, `new-case`, `collect`,
-  `proximity`, `analyze`, `build`, `check`)
+  `proximity`, `analyze`, `build`, `check`, `law`, `fetch`, `find`, `sources`)
 - `scripts/collect/` – sběr dat (AOPK, ČÚZK, ČHMÚ, GBIF), `analyze_base.py`, `build_docx.py`, `check.py`
 
 ## Odkud plugin bere data

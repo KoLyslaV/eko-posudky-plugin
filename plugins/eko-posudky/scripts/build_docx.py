@@ -25,6 +25,11 @@ import tempfile
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
+import contradictions  # noqa: E402
+import overeni  # noqa: E402
+import versions  # noqa: E402
 from docx import Document
 from docx.enum.section import WD_ORIENT  # noqa: F401
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -87,6 +92,9 @@ def render_template(text, facts, snips):
             elif f == "join":
                 v = ", ".join(v)
             elif f == "len":
+                if isinstance(v, dict):
+                    raise SystemExit(f"template {{{{{m.group(1)}}}}}: `len` of a mapping counts its keys ({len(v)}), not the items - "
+                                     f"use the counter inside it (e.g. {path}.n) or a list")
                 v = len(v)
             elif f == "bullets":
                 v = "\n".join("- " + x for x in v)
@@ -322,18 +330,25 @@ def add_toc_block(doc, instr, entries, style):
 
 
 # ------------------------------------------------------------------ main build
-def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
+def build(case: Path, pages: dict | None = None, doc_id: str | None = None, variant: str = "marked"):
     cfg = yaml.safe_load((case / "case.yaml").read_text(encoding="utf-8"))
     # one case can hold several documents (case.yaml: documents.<id>); they share facts, tables and figures
     dcfg = {**cfg.get("document", {}), **(cfg.get("documents", {}).get(doc_id, {}) if doc_id else {})}
     content_dir = case / "content" / doc_id if doc_id else case / "content"
-    out_name = f"{doc_id}.docx" if doc_id else "posudek.docx"
+    out_name = versions.variant_name(doc_id, variant)
     facts = json.loads((case / "work" / "facts.json").read_text(encoding="utf-8"))
     snips = json.loads((case / "work" / "snippets.json").read_text(encoding="utf-8"))
     figs = json.loads((case / "work" / "figures.json").read_text(encoding="utf-8"))
     pages = pages or {}
     raw = "\n\n".join(render_template(p.read_text(encoding="utf-8"), facts, snips)
                       for p in sorted(content_dir.glob("*.md")))
+    defects = versions.problems_in_source(raw)
+    if defects:
+        raise SystemExit("chapter markup [[ marked ==> plain ]]: " + "; ".join(dict.fromkeys(defects)))
+    n_over, n_cells = versions.count_overrides(raw), versions.count_cell_marks(raw)
+    abbr_source = versions.apply_variant(raw, "marked")      # the default abbreviation list comes from the fullest text, so all three versions list the same
+    raw = versions.apply_variant(raw, variant)      # marked: as written; clean: no contradiction marks; plain: no marks at all
+    n_need = [0]
     blocks = parse_blocks(raw)
 
     # numbering by order of appearance
@@ -352,7 +367,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
             def f(m):
                 if m.group(1) not in table:
                     raise SystemExit(f"unknown {kind} key '{m.group(1)}' in the text (figures: {sorted(figs)[:12]}...; tables: {sorted(tab_no)}); "
-                                     f"figure keys are listed in work/figures.json, a table key is the {{#id}} of its 'Tabulka:' caption")
+                                     f"figure keys are listed in work/figures.json, a table key is the {{#id}} of its 'Tabulka:' caption; "
+                                     f"a {{fig:key}} also needs the figure placed in the text with a line 'Obrázek: key'")
                 return str(table[m.group(1)])
             return f
         t = re.sub(r"\{fig:([\w-]+)\}", one("figure", fig_no), t)
@@ -365,7 +381,10 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
 
     def need(val, what):
         """Identification data the biologist did not supply print as a highlighted [OVĚŘIT], never as a blank."""
-        return val if str(val or "").strip() else f"[OVĚŘIT: doplnit {what}]"
+        if str(val or "").strip():
+            return val
+        n_need[0] += 1
+        return versions.MISSING if variant == "plain" else f"[OVĚŘIT: doplnit {what}]"
     add_header_footer(doc, dcfg["short"])
 
     # ---- title page
@@ -395,7 +414,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
     para("", after=30)
     status = para(dcfg["status"], size=9, after=2)
     for r in status.runs:
-        r.font.highlight_color = WD_COLOR_INDEX.YELLOW
+        if variant != "plain":      # the draft notice stays in every version; only the highlight (a mark for the biologist) goes
+            r.font.highlight_color = WD_COLOR_INDEX.YELLOW
     page_break(doc)
 
     # ---- identification
@@ -418,7 +438,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
     add_toc_block(doc, 'TOC \\o "1-3" \\h \\z \\u', front + toc_entries + tail, "TOC {lvl}")
     page_break(doc)
     doc.add_heading("Seznam zkratek", 1)
-    body = " ".join(str(b[2]) if b[0] == "h" else " ".join(map(str, b[1:])) for b in blocks)
+    body = " ".join(str(b[2]) if b[0] == "h" else " ".join(map(str, b[1:])) for b in blocks) + " " + abbr_source
     for a, d in (dcfg.get("abbr") or [x for x in ABBR if x[0].split(",")[0].strip() in body]):     # default list: only abbreviations the text uses
         p = para("", after=1)
         add_runs(p, f"**{a}** – {d}")
@@ -531,8 +551,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
                     cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     cp.add_run("Obrázek ")
                     fld_runs(cp, "SEQ Obrázek \\* ARABIC", str(fig_no[key]))
-                    cp.add_run(": " + joincap(f["caption"], f["source"]))
-                    captions_f.append(f"Obrázek {fig_no[key]}: {f['caption']}")
+                    cp.add_run(": " + versions.apply_variant(joincap(f["caption"], f["source"]), variant))
+                    captions_f.append(f"Obrázek {fig_no[key]}: {versions.apply_variant(f['caption'], variant)}")
             sp = doc.add_paragraph()
             sp.paragraph_format.space_after = Pt(2)
         elif kind == "f":
@@ -552,12 +572,12 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
             par.paragraph_format.space_after = Pt(2)
             par.add_run().add_picture(shrunk(path, case), width=width)
             n = fig_no[key]
-            ctext = b[2] or f["caption"]
+            ctext = versions.apply_variant(b[2] or f["caption"], variant)
             cp = doc.add_paragraph(style="Caption")
             cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
             cp.add_run("Obrázek ")
             fld_runs(cp, "SEQ Obrázek \\* ARABIC", str(n))
-            cp.add_run(": " + joincap(ctext, f["source"]))
+            cp.add_run(": " + versions.apply_variant(joincap(ctext, f["source"]), variant))
             captions_f.append(f"Obrázek {n}: {ctext}")
 
     # ---- lists of figures and tables
@@ -572,6 +592,9 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None):
     meta = {"headings": [("front", "Seznam zkratek"), ("front", "Údaje o zpracovateli")] +
             [(lvl, t) for k, lvl, t in ((b[0], b[1], b[2]) for b in blocks if b[0] == "h")] + [("tail", "Seznam obrázků"), ("tail", "Seznam tabulek")],
             "captions": captions_f + captions_t}
+    meta["overrides"], meta["need"] = n_over, n_need[0]
+    (case / "work").mkdir(exist_ok=True)
+    (case / "work" / f"versions-{variant}-{doc_id or 'posudek'}.json").write_text(json.dumps({"overrides": n_over, "missing_cells": n_need[0] + n_cells}), encoding="utf-8")
     return out, meta
 
 
@@ -625,27 +648,44 @@ def theme_key(case: Path, doc_id: str | None):
     return None if key in ("none", "plain", "") else key
 
 
-def main(case: Path, doc_id: str | None = None):
-    out, meta = build(case, None, doc_id)         # pass 1: layout without page numbers
+def build_variant(case: Path, doc_id: str | None, variant: str):
+    out, meta = build(case, None, doc_id, variant)         # pass 1: layout without page numbers
     if soffice_bin() is None or not all(__import__("shutil").which(x) for x in ("pdftotext", "pdfinfo")):
         print(f"built {out.name}; LibreOffice or poppler (pdftotext) not found: no PDF and no cached page numbers "
               "(open the DOCX in Word and press F9 to fill the table of contents)")
         return
     pdf = to_pdf(out)
     pages = read_pages(pdf, meta)
-    out, meta = build(case, pages, doc_id)        # pass 2: cached page numbers
+    out, meta = build(case, pages, doc_id, variant)        # pass 2: cached page numbers
     pdf = to_pdf(out)
     missing = [w for w in [h[1] for h in meta["headings"]] + meta["captions"] if w not in pages]
     theme = theme_key(case, doc_id)
     if theme:                                       # own visual theme, then refresh the cached page numbers from the themed PDF
-        sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
         import themes
         themes.apply(out, out, theme)
         themes.fix_toc_pages(out, out)
         pdf = out.with_suffix(".pdf")
-    print(f"built {out.name} (theme {theme or 'plain'}); pdf {pdf.name}; page numbers found {len(pages)}, missing {len(missing)}")
+    total = len(meta["headings"]) + len(meta["captions"])
+    print(f"built {out.name} (theme {theme or 'plain'}); pdf {pdf.name}; headings and captions located in the PDF: {total - len(missing)} of {total}")
     for m in missing[:8]:
         print("  no page for:", m)
+
+
+def main(case: Path, doc_id: str | None = None):
+    """The three versions of the document (invariant 2) and the two case-wide lists (contradictions, points to verify)."""
+    cfg = yaml.safe_load((case / "case.yaml").read_text(encoding="utf-8")) or {}
+    docs = cfg.get("documents") or {}
+    if doc_id is None and docs:
+        ids = list(docs)                       # a case with several documents builds all of them
+    elif doc_id is not None and docs and doc_id not in docs:
+        raise SystemExit(f"build: no document '{doc_id}' in case.yaml → documents (have: {', '.join(docs)})")
+    else:
+        ids = [doc_id]
+    for d in ids:
+        for variant in versions.VARIANTS:
+            build_variant(case, d, variant)
+    contradictions.build_list(case)
+    overeni.build_list(case)
 
 
 if __name__ == "__main__":
