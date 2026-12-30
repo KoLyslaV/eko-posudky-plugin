@@ -18,8 +18,8 @@ Provisions the finished documents rely on. **Where the wording comes from:** `ek
 | § 63 ZOPK | free landscape: fences and access (used in a chapter on fencing) |
 | § 67 ZOPK | duty of the investor to have the effect of a serious intervention assessed ("hodnocení podle § 67") – read in the stored wording 2026-12 |
 | § 45j ZOPK | authorisation (autorizace): the assessment under § 45i odst. 2 or § 67 may be done only by an authorised natural person – read in the stored wording 2026-12 |
-| § 83a ZOPK | content of an application in proceedings on nature protection (exists in the stored wording 2026-12; read it and quote it when an authority request cites it) |
-| zák. 289/1995 Sb. (lesní zákon) § 14 odst. 2 | consent of the forest authority to structures within 50 m of a forest edge; the protective belt of forests was shortened to 30 m from 1. 1. 2024 for some cases – drawings may still show 50 m: quote both, `[OVĚŘIT]` |
+| § 83a ZOPK | content of an application in proceedings on nature protection: project documentation and, where required, the assessment under § 45i or § 67 (stored wording 2026-12-01) |
+| zák. 289/1995 Sb. (lesní zákon) § 14 odst. 2 | binding opinion of the forest authority also for plots within 30 m of the forest edge (stored wording of 2026-01-01; drawings may still show 50 m: flag them); read the later wordings in the stored text |
 | vyhl. 395/1992 Sb., annex III | specially protected animals; categories KO (critically endangered), SO, O |
 | ČSN 83 9061; SPPK A01 002:2017 | protection of trees during construction; AOPK standard of tree care |
 | SPPK B02 001:2014; SPPK E02 007:2022 | ponds/pools; protection of birds from glass collision (AOPK standards; confirm current catalogue numbers) |

@@ -147,6 +147,7 @@ sources:
     live: true
     part: register and the municipality's own site (text PDF); the zone of a plot is not available
     where:
+    - cloud
     - pc
   note: "Tested live on one municipality with a Vismo-CMS hosted plan: register part, then the municipality's own site as fallback (text PDF stored, searchable). A hosting site that refuses robots with a protection page is not worked around. Zone geometry: NGUP UPD services need a token - not available."
 - id: protected-area-decree
@@ -189,8 +190,9 @@ sources:
   status:
     live: true
     where:
+    - cloud
     - pc
-  note: eko.py pamatky uses the NPU open-data CSV sets (works on pc); the catalogue web app has no public JSON API.
+  note: eko.py pamatky uses the NPU open-data CSV sets (works in the cloud and on a pc); the catalogue web app has no public JSON API.
 - id: historic-imagery
   need: Historical orthophotos and old maps of the site (landscape change)
   used_in:
@@ -198,7 +200,9 @@ sources:
   command: eko.py archiv
   status:
     live: true
+    part: ČÚZK archive orthophotos 1998-2023 (cloud and pc); the CENIA 1950s and military-survey layers only where gis.cenia.cz is allowed (blocked in the cloud session of 2026-12-30)
     where:
+    - cloud
     - pc
   note: 'eko.py archiv: ČÚZK 1998-2023 plus CENIA 1950s orthophoto, II. and III. military survey; Stabilní katastr has no open service.'
 - id: kr-method

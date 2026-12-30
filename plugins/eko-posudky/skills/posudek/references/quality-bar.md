@@ -5,7 +5,7 @@ declared distances, draft marker, no tool name); everything below is verified by
 
 | Criterion | BP | KR | § 67 |
 |---|---|---|---|
-| Chapters that reference exports leave empty are written | all | all | all |
+| Chapters that earlier exports leave empty (impact, measures, conclusion, survey results, project, requirements) are written | all | all | all |
 | Impact table with grades before and after measures, each justified by a fact and a measure | yes | table of the § 12 criteria | yes (table 8.3 and a paragraph per interest) |
 | Measures specific and checkable (date window, distance, number of visits, who checks) | yes | yes | yes |
 | Every impact row above grade 0 points to a measure; every measure answers an impact or a requirement | yes | yes | yes |
@@ -29,5 +29,5 @@ authors of photographs, standard numbers. With no PD and no original request, 40
 - The nearest *natural* biotope and the nearest *protected-species record* named with distance and the measure that protects it.
 - The difference explained when two data queries disagree (NDOP by polygon vs. by cadastral area).
 - In the landscape document: the comparison with the existing structure and with the empty plot, both reported.
-- Legal changes noted (forest protective belt, exemption grounds from 2027) with `[OVĚŘIT]`; for a document dated 1. 1. 2027 or later every paragraph number is confirmed against the new wording.
+- Legal changes noted (later wordings published for 114/1992 and 289/1995) with the effective-from date from the stored wording and a `verified` record; for a document dated 1. 1. 2027 or later every paragraph number is confirmed against the new wording.
 - Nothing from another case (names, species, dates, places), and nothing that traces to a reference export.
