@@ -17,6 +17,7 @@ Every assessment is delivered in three versions plus two lists (invariant 2; see
     why_used: "..."                                     # why the author finds it more probable
     cause: "..."                                        # why the contradiction arose
     resolve: "..."                                      # whom to ask, where to get the information
+    marker: "oplocení"                                  # optional: a substring that identifies this entry's inline mark (default: a word or number shared with the title)
     docs: [bp, kr]                                      # documents whose text uses either value (default: all, [] = none)
     not_in_text: ["1,8 m"]                              # optional: strings the version without marks must not contain
 
@@ -85,6 +86,19 @@ def toks(s: str) -> set:
             if (len(w) >= 5 or w[0].isdigit() and (len(w) >= 2 or "," in w)) and w != "rozpor"}
 
 
+def fold(s: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(ch))
+
+
+def belongs(entry: dict, mark: str) -> bool:
+    """Does the inline mark belong to the entry? With `marker:` (a substring or a list of them) only that decides; without it the title and the
+    mark must share a word of 5+ letters or a number (which collides on common words - say `marker:` when two entries share one)."""
+    mk = entry.get("marker")
+    if mk:
+        return any(fold(str(x)) in fold(mark) for x in ([mk] if isinstance(mk, str) else mk))
+    return bool(toks(entry["title"]) & toks(mark))
+
+
 def markers(text: str) -> list:
     return list(dict.fromkeys(re.findall(r"\[OVĚŘIT:\s*rozpor[^\]]*\]", text)))
 
@@ -104,7 +118,7 @@ def locate(case: Path, entry: dict, doc_ids: list) -> list:
                 if m:
                     heading = m.group(1).strip()
                 for mk in markers(line):
-                    if toks(entry["title"]) & toks(mk):
+                    if belongs(entry, mk):
                         found = found or heading
         if found:
             out.append((d, found))

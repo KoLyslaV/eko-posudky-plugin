@@ -92,6 +92,9 @@ def render_template(text, facts, snips):
             elif f == "join":
                 v = ", ".join(v)
             elif f == "len":
+                if isinstance(v, dict):
+                    raise SystemExit(f"template {{{{{m.group(1)}}}}}: `len` of a mapping counts its keys ({len(v)}), not the items - "
+                                     f"use the counter inside it (e.g. {path}.n) or a list")
                 v = len(v)
             elif f == "bullets":
                 v = "\n".join("- " + x for x in v)
@@ -343,6 +346,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     if defects:
         raise SystemExit("chapter markup [[ marked ==> plain ]]: " + "; ".join(dict.fromkeys(defects)))
     n_over, n_cells = versions.count_overrides(raw), versions.count_cell_marks(raw)
+    abbr_source = versions.apply_variant(raw, "marked")      # the default abbreviation list comes from the fullest text, so all three versions list the same
     raw = versions.apply_variant(raw, variant)      # marked: as written; clean: no contradiction marks; plain: no marks at all
     n_need = [0]
     blocks = parse_blocks(raw)
@@ -434,7 +438,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     add_toc_block(doc, 'TOC \\o "1-3" \\h \\z \\u', front + toc_entries + tail, "TOC {lvl}")
     page_break(doc)
     doc.add_heading("Seznam zkratek", 1)
-    body = " ".join(str(b[2]) if b[0] == "h" else " ".join(map(str, b[1:])) for b in blocks)
+    body = " ".join(str(b[2]) if b[0] == "h" else " ".join(map(str, b[1:])) for b in blocks) + " " + abbr_source
     for a, d in (dcfg.get("abbr") or [x for x in ABBR if x[0].split(",")[0].strip() in body]):     # default list: only abbreviations the text uses
         p = para("", after=1)
         add_runs(p, f"**{a}** – {d}")
@@ -668,8 +672,17 @@ def build_variant(case: Path, doc_id: str | None, variant: str):
 
 def main(case: Path, doc_id: str | None = None):
     """The three versions of the document (invariant 2) and the two case-wide lists (contradictions, points to verify)."""
-    for variant in versions.VARIANTS:
-        build_variant(case, doc_id, variant)
+    cfg = yaml.safe_load((case / "case.yaml").read_text(encoding="utf-8")) or {}
+    docs = cfg.get("documents") or {}
+    if doc_id is None and docs:
+        ids = list(docs)                       # a case with several documents builds all of them
+    elif doc_id is not None and docs and doc_id not in docs:
+        raise SystemExit(f"build: no document '{doc_id}' in case.yaml → documents (have: {', '.join(docs)})")
+    else:
+        ids = [doc_id]
+    for d in ids:
+        for variant in versions.VARIANTS:
+            build_variant(case, d, variant)
     contradictions.build_list(case)
     overeni.build_list(case)
 

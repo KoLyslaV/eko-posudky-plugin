@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Sources: look something up on the internet, keep the copy in the case, and prove later that a claim was really read there.
+
+The rule behind this module: what a public source can answer is not a point "to verify" for the user. The agent fetches
+the source with this script (so the copy, the address, the time and a checksum are recorded in a manifest) and then
+records what it read in `case.yaml → verified` with a verbatim quote. `check` opens the stored copy and looks for the
+quote, so "verified" cannot be claimed without having fetched and read the source.
+
+  sources.py law <case> <act> [--date YYYY-MM-DD] [--par 83a] [--id ID] [--refresh]
+        current (or dated) wording of an act from the e-Sbírka open data (no key needed), cached in ~/.eko-posudky/cache
+        and refreshed when older than 3 days; the copy is stored in the case as inputs/sources/<id>.txt
+  sources.py law <case> --standard                      the acts every assessment may cite (114/1992, 395/1992, 189/2013, 289/1995, 283/2021)
+  sources.py fetch <case> <url> --id ID [--title T]      any public web page / PDF / JSON; stores the raw file and a text copy
+  sources.py find <case> <id> "<phrase>"                 show the passages of a stored source that contain the phrase
+  sources.py list <case>                                 what is stored (id, title, address, retrieved, checksum)
+  sources.py refresh                                     refresh every cached act older than 3 days
+
+case.yaml:
+  verified:
+    - id: zopk-83a                       # free label
+      claim: "Obsah žádosti podle § 83a odst. 1 ZOPK"        # what the text of the document says because of this source
+      source: zakon-114-1992               # id in the manifest
+      quote: "údaje o přesném umístění a rozsahu záměru"      # verbatim from the stored text (diacritics/spacing ignored)
+      where: "§ 83a odst. 1 písm. a)"      # optional
+"""
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from html.parser import HTMLParser
+from pathlib import Path
+
+HOME = Path(os.environ.get("EKO_HOME", Path.home() / ".eko-posudky"))
+CACHE = HOME / "cache" / "laws"
+TTL = timedelta(days=3)
+SPARQL = "https://opendata.eselpoint.gov.cz/sparql"
+SK = "https://slovník.gov.cz/datový/sbírka/pojem/"
+ELI = "https://opendata.eselpoint.gov.cz/esel-esb/eli/cz/sb/"
+UA = "eko-posudky-plugin"
+MIN_QUOTE = 25
+# acts every assessment may cite (fetched together by `law <case> --standard`; collect does it too)
+STANDARD = ["114/1992", "395/1992", "189/2013", "289/1995", "283/2021"]
+
+
+# ---------------------------------------------------------------- helpers
+def fold(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s.lower())
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", s.replace("\u00a0", " ")).strip()
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def http_get(url: str, accept: str = "*/*", timeout: int = 120) -> tuple:
+    req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(), r.headers
+
+
+def sparql(query: str) -> list:
+    url = SPARQL + "?" + urllib.parse.urlencode({"query": query})
+    body, _ = http_get(url, "application/sparql-results+json")
+    return json.loads(body)["results"]["bindings"]
+
+
+class _Text(HTMLParser):
+    SKIP = {"script", "style", "noscript", "head"}
+    BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "table", "section", "article"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out, self.skip = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self.skip += 1
+        elif tag in self.BLOCK:
+            self.out.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP:
+            self.skip = max(0, self.skip - 1)
+        elif tag in self.BLOCK:
+            self.out.append("\n")
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.out.append(data)
+
+
+def html_to_text(raw: str) -> str:
+    p = _Text()
+    p.feed(raw)
+    lines = (re.sub(r"[ \t\u00a0]+", " ", l).strip() for l in "".join(p.out).splitlines())
+    return "\n".join(l for l in lines if l)
+
+
+# ---------------------------------------------------------------- manifest
+def manifest_path(case: Path) -> Path:
+    return case / "inputs" / "sources" / "manifest.json"
+
+
+def load_manifest(case: Path) -> list:
+    p = manifest_path(case)
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+
+
+def save_entry(case: Path, entry: dict) -> None:
+    items = [e for e in load_manifest(case) if e["id"] != entry["id"]] + [entry]
+    p = manifest_path(case)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def text_of(case: Path, entry: dict) -> str:
+    f = case / "inputs" / "sources" / (entry.get("text_file") or "")
+    return f.read_text(encoding="utf-8") if entry.get("text_file") and f.exists() else ""
+
+
+# ---------------------------------------------------------------- laws (e-Sbírka open data)
+def parse_act(ref: str) -> tuple:
+    """'114/1992', 'zákon č. 114/1992 Sb.', 'sb/1992/114' -> (number, year)."""
+    m = re.search(r"(\d{4})\s*/\s*(\d+)", ref) if re.search(r"sb\s*/", ref, re.I) else None
+    if m:
+        return int(m.group(2)), int(m.group(1))
+    m = re.search(r"(\d+)\s*/\s*(\d{4})", ref)
+    if not m:
+        sys.exit(f"law: cannot read the act number from '{ref}' (write e.g. 114/1992)")
+    return int(m.group(1)), int(m.group(2))
+
+
+def wordings(num: int, year: int) -> list:
+    """[(effective from, effective to or '', uri)] of the consolidated wordings of the act, newest first."""
+    act = f"{ELI}{year}/{num}"
+    rows = sparql(f"""SELECT ?z ?od ?do WHERE {{ <{act}> <{SK}má-znění> ?z . ?z <{SK}účinnost-znění-od> ?od .
+        OPTIONAL {{ ?z <{SK}účinnost-znění-do> ?do }} }}""")
+    out = [(b["od"]["value"], b.get("do", {}).get("value", ""), b["z"]["value"]) for b in rows
+           if re.match(r"\d{4}-\d\d-\d\d$", b["od"]["value"]) and not b["od"]["value"].startswith("0000")]
+    if not out:
+        sys.exit(f"law: act {num}/{year} Sb. not found in the e-Sbírka open data")
+    return sorted(out, reverse=True)
+
+
+def pick_wording(items: list, when: str) -> tuple:
+    for od, do, uri in items:
+        if od <= when and (not do or do >= when):
+            return od, do, uri
+    sys.exit(f"law: no wording effective on {when}")
+
+
+def label(path: str) -> str:
+    """norma/cast_7/hlava_3/par_83a/odst_1/pism_a/frag_1 -> '§ 83a odst. 1 písm. a)'"""
+    parts = []
+    for seg in path.split("/"):
+        m = re.match(r"(par|odst|pism|bod|cl|priloha)_(.+)$", seg)
+        if not m:
+            continue
+        kind, val = m.groups()
+        parts.append({"par": f"§ {val}", "odst": f"odst. {val}", "pism": f"písm. {val})", "bod": f"bod {val}",
+                      "cl": f"čl. {val}", "priloha": f"příloha {val}"}[kind])
+    return " ".join(parts)
+
+
+def read_fragments(uri: str) -> list:
+    """All fragments of a wording. The endpoint cannot page past 10 000 rows with OFFSET and answers 500 for a page that is too heavy, so the
+    pages are keyed on the order key of the last fragment read, and the page size is halved on a 500."""
+    rows, last, size = [], "", 1000
+    while True:
+        flt = f'FILTER(STR(?ord) > "{last}")' if last else ""
+        try:
+            page = sparql(f"""SELECT ?fz ?ord ?txt WHERE {{ <{uri}> <{SK}má-fragment-znění> ?fz .
+                ?fz <{SK}pořadí-fragmentu-znění-právního-aktu> ?ord ; <{SK}obsahuje-fragment> ?f .
+                ?f <{SK}text-fragmentu> ?txt . {flt} }} ORDER BY ?ord LIMIT {size}""")
+        except urllib.error.HTTPError as ex:
+            if ex.code >= 500 and size > 50:
+                size //= 2
+                continue
+            raise
+        rows += page
+        if len(page) < size:
+            return rows
+        last = page[-1]["ord"]["value"]
+
+
+def render_law(rows: list) -> str:
+    lines = []
+    for b in rows:
+        path = b["fz"]["value"].split("/dokument/", 1)[-1]
+        txt = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", b["txt"]["value"]))).strip()
+        if txt:
+            lines.append(f"[{label(path) or path}] {txt}")
+    return "\n".join(lines)
+
+
+def get_law(num: int, year: int, when: str, refresh: bool = False) -> dict:
+    """Cached text of the wording effective on `when`; refreshed when older than 3 days."""
+    items = wordings(num, year)
+    od, do, uri = pick_wording(items, when)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    txt, meta = CACHE / f"{year}-{num}-{od}.txt", CACHE / f"{year}-{num}-{od}.json"
+    fresh = False
+    if txt.exists() and meta.exists() and not refresh:
+        fresh = datetime.now(timezone.utc) - datetime.fromisoformat(json.loads(meta.read_text())["fetched_at"].replace("Z", "+00:00")) < TTL
+    if not fresh:
+        print(f"[law] reading {num}/{year} Sb., wording effective from {od} (e-Sbírka open data) ...", flush=True)
+        text = render_law(read_fragments(uri))
+        if len(text) < 500:
+            sys.exit(f"law: the wording {od} of {num}/{year} came back (almost) empty")
+        txt.write_text(text, encoding="utf-8")
+        meta.write_text(json.dumps({"fetched_at": now_iso(), "uri": uri, "od": od, "do": do}, ensure_ascii=False), encoding="utf-8")
+    future = [o for o, _, _ in items if o > when]
+    return {"text_file": txt, "from": od, "to": do, "uri": uri, "fetched_at": json.loads(meta.read_text())["fetched_at"],
+            "future": sorted(future), "cached": fresh}
+
+
+def cmd_law(case: Path, ref: str, when: str, par: str | None, sid: str | None, refresh: bool = False) -> int:
+    num, year = parse_act(ref)
+    info = get_law(num, year, when, refresh)
+    sid = sid or f"zakon-{num}-{year}"
+    dest = case / "inputs" / "sources" / f"{sid}.txt"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(info["text_file"], dest)
+    save_entry(case, {"id": sid, "kind": "law", "title": f"Zákon / předpis č. {num}/{year} Sb., znění účinné od {info['from']}"
+                      + (f" do {info['to']}" if info["to"] else ""),
+                      "url": info["uri"], "retrieved_at": info["fetched_at"], "file": dest.name, "text_file": dest.name,
+                      "sha256": sha256(dest), "bytes": dest.stat().st_size, "effective_from": info["from"],
+                      "effective_to": info["to"], "future_wordings": info["future"], "origin": "e-Sbírka otevřená data (opendata.eselpoint.gov.cz)"})
+    print(f"[law] {sid}: {num}/{year} Sb., wording from {info['from']}" + (f" to {info['to']}" if info["to"] else " (current)")
+          + f", {dest.stat().st_size // 1024} kB, {'cache' if info['cached'] else 'freshly read'} -> {dest}")
+    if info["future"]:
+        print(f"[law] NOTE: later wordings already published, effective from {', '.join(info['future'])} – name them in the document if they fall in the validity of the assessment")
+    if par:
+        want = "§ " + par.strip().lstrip("§ ").strip()
+        for line in dest.read_text(encoding="utf-8").splitlines():
+            lab = line[1:line.index("]")] if line.startswith("[") else ""
+            if lab == want or lab.startswith(want + " "):
+                print(line)
+    return 0
+
+
+def cmd_refresh() -> int:
+    n = 0
+    for meta in sorted(CACHE.glob("*.json")) if CACHE.exists() else []:
+        year, num, od = meta.stem.split("-", 2)
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(json.loads(meta.read_text())["fetched_at"].replace("Z", "+00:00"))
+        if age >= TTL:
+            get_law(int(num), int(year), od, refresh=True)
+            n += 1
+    print(f"[refresh] {n} cached act(s) refreshed")
+    return 0
+
+
+# ---------------------------------------------------------------- any public page
+def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
+    folder = case / "inputs" / "sources"
+    folder.mkdir(parents=True, exist_ok=True)
+    body, h = http_get(url, timeout=120)
+    ctype = (h.get("Content-Type") or "").split(";")[0].strip().lower()
+    ext = {"application/pdf": ".pdf", "text/html": ".html", "application/json": ".json", "text/xml": ".xml", "application/xml": ".xml"}.get(ctype, ".bin")
+    raw = folder / f"{sid}{ext}"
+    raw.write_bytes(body)
+    text_file = None
+    if ext == ".pdf":
+        if shutil.which("pdftotext"):
+            t = folder / f"{sid}.txt"
+            subprocess.run(["pdftotext", "-layout", str(raw), str(t)], check=False)
+            text_file = t.name if t.exists() and t.stat().st_size > 50 else None
+    elif ext in (".html", ".json", ".xml"):
+        charset = re.search(r"charset=([\w-]+)", h.get("Content-Type") or "")
+        s = body.decode(charset.group(1) if charset else "utf-8", errors="replace")
+        t = folder / f"{sid}.txt"
+        t.write_text(html_to_text(s) if ext == ".html" else s, encoding="utf-8")
+        text_file = t.name
+    save_entry(case, {"id": sid, "kind": "web", "title": title or url, "url": url, "retrieved_at": now_iso(), "file": raw.name,
+                      "text_file": text_file, "sha256": sha256(raw), "bytes": len(body), "content_type": ctype})
+    print(f"[fetch] {sid}: {len(body)//1024} kB {ctype}, text copy: {text_file or 'NONE (the quote check needs a text copy – scanned PDF? install poppler)'} -> {raw}")
+    return 0
+
+
+def cmd_find(case: Path, sid: str, phrase: str) -> int:
+    e = next((x for x in load_manifest(case) if x["id"] == sid), None)
+    if not e:
+        sys.exit(f"find: no source '{sid}' in the manifest (see: list)")
+    text = text_of(case, e)
+    f = fold(phrase)
+    hits = 0
+    for line in text.splitlines():
+        if f in fold(line):
+            print(line[:400])
+            hits += 1
+    print(f"[find] {hits} line(s) in {sid}")
+    return 0 if hits else 1
+
+
+def cmd_list(case: Path) -> int:
+    for e in load_manifest(case):
+        print(f"{e['id']:28s} {e['retrieved_at']}  {e['sha256'][:10]}  {e['title'][:70]}\n{'':28s} {e['url']}")
+    return 0
+
+
+# ---------------------------------------------------------------- evidence (used by check.py and overeni.py)
+def verified_entries(cfg: dict) -> list:
+    return [dict(v) for v in (cfg.get("verified") or []) if isinstance(v, dict)]
+
+
+def check_evidence(case: Path, cfg: dict) -> tuple:
+    """(problems, notes): every `verified` record must point to a stored, unchanged source that contains its quote."""
+    problems, notes = [], []
+    man = {e["id"]: e for e in load_manifest(case)}
+    seen = set()
+    for v in verified_entries(cfg):
+        vid = str(v.get("id") or "?")
+        if vid in seen:
+            problems.append(f"verified '{vid}': duplicate id")
+        seen.add(vid)
+        miss = [k for k in ("id", "claim", "source", "quote") if not str(v.get(k) or "").strip()]
+        if miss:
+            problems.append(f"verified '{vid}': missing {', '.join(miss)}")
+            continue
+        e = man.get(str(v["source"]))
+        if not e:
+            problems.append(f"verified '{vid}': source '{v['source']}' is not in inputs/sources/manifest.json – fetch it with eko.py law / fetch first, do not claim a source you did not open")
+            continue
+        f = case / "inputs" / "sources" / e["file"]
+        if not f.exists() or sha256(f) != e["sha256"]:
+            problems.append(f"verified '{vid}': the stored copy of '{e['id']}' is missing or changed since it was fetched (checksum differs)")
+            continue
+        text = text_of(case, e)
+        if not text:
+            problems.append(f"verified '{vid}': '{e['id']}' has no text copy to look the quote up in")
+            continue
+        q = str(v["quote"])
+        if len(fold(q)) < MIN_QUOTE:
+            problems.append(f"verified '{vid}': the quote is too short to prove anything (at least {MIN_QUOTE} characters)")
+        elif fold(q) not in fold(text):
+            problems.append(f"verified '{vid}': the quote was not found in '{e['id']}' – copy it verbatim from the stored text (eko.py find)")
+        if e.get("kind") == "law":
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(e["retrieved_at"].replace("Z", "+00:00"))
+            if age > TTL:
+                notes.append(f"source '{e['id']}' (law) was read {age.days} days ago – refresh: eko.py law <case> <act>")
+            if e.get("future_wordings"):
+                notes.append(f"'{e['id']}': later wording(s) effective from {', '.join(e['future_wordings'])} already published – make sure the document says which wording it relies on")
+    return problems, list(dict.fromkeys(notes))
+
+
+CITE = re.compile(r"§\s*(\d+[a-z]?)((?:\s*odst\.\s*\d+)?)((?:\s*písm\.\s*[a-z]\))?)\s*(?:zákona\s+)?ZOPK")
+
+
+def check_citations(case: Path, cfg: dict, text: str) -> tuple:
+    """(problems, notes) for the legal citations of a document: with a citation of the nature-protection act in the text there has to be a
+    stored wording of it, and every cited provision has to exist in that wording (a made-up paragraph number is caught here)."""
+    cites = sorted({(m.group(1), re.sub(r"\s+", " ", m.group(2)).strip(), re.sub(r"\s+", " ", m.group(3)).strip()) for m in CITE.finditer(text)})
+    if not cites and not re.search(r"§\s*\d", text):
+        return [], []
+    laws = [e for e in load_manifest(case) if e.get("kind") == "law"]
+    zopk = next((e for e in laws if e["id"].startswith("zakon-114-1992")), None)
+    if not laws:
+        if str(cfg.get("law_not_fetched") or "").strip():
+            return [], [f"no legal wording fetched: {cfg['law_not_fetched']}"]
+        return ["the text cites provisions (§) but no wording of any act is stored in the case: run `eko.py law <case> --standard` "
+                "(or `eko.py law <case> 114/1992`) and quote from it; if the host is unreachable, write the reason into case.yaml → law_not_fetched"], []
+    problems, notes = [], []
+    if cites and not zopk:
+        problems.append("the text cites the nature-protection act (ZOPK) but its wording is not stored: run `eko.py law <case> 114/1992`")
+    elif zopk:
+        labels = set()
+        for line in text_of(case, zopk).splitlines():
+            if line.startswith("["):
+                labels.add(line[1:line.index("]")])
+        for par, odst, pism in cites:
+            parts = [f"§ {par}"] + ([odst] if odst else []) + ([pism] if pism else [])
+            lab = " ".join(parts)
+            if not any(l == lab or l.startswith(lab + " ") for l in labels):
+                problems.append(f"the text cites {lab} ZOPK, but that provision does not exist in the stored wording effective from {zopk.get('effective_from')} "
+                                "(wrong number, repealed, or a different act) - look it up with `eko.py law <case> 114/1992 --par N`")
+    return problems, notes
+
+
+def rows_for_list(case: Path, cfg: dict) -> list:
+    """[(claim, where, source title, url, retrieved, quote)] of the verified records, for the list document."""
+    man = {e["id"]: e for e in load_manifest(case)}
+    out = []
+    for v in verified_entries(cfg):
+        e = man.get(str(v.get("source")), {})
+        out.append((str(v.get("claim", "")), str(v.get("where", "")), e.get("title", "?"), e.get("url", ""),
+                    str(e.get("retrieved_at", ""))[:10], str(v.get("quote", ""))))
+    return out
+
+
+def main(argv: list) -> int:
+    if not argv:
+        print(__doc__)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+
+    def opt(name, default=None):
+        if name in rest:
+            i = rest.index(name)
+            val = rest[i + 1] if i + 1 < len(rest) else default
+            del rest[i:i + 2]
+            return val
+        return default
+
+    if cmd == "refresh":
+        return cmd_refresh()
+    if cmd == "law":
+        when, par, sid = opt("--date", date.today().isoformat()), opt("--par"), opt("--id")
+        refresh = "--refresh" in rest
+        if refresh:
+            rest.remove("--refresh")
+        if "--standard" in rest:
+            rest.remove("--standard")
+            bad = 0
+            for act in STANDARD:
+                try:
+                    cmd_law(Path(rest[0]), act, when, None, None, refresh)
+                except SystemExit as ex:
+                    print(f"[law] {act}: {ex}")
+                    bad += 1
+            return 3 if bad else 0
+        return cmd_law(Path(rest[0]), rest[1], when, par, sid, refresh)
+    if cmd == "fetch":
+        sid, title = opt("--id"), opt("--title")
+        if not sid:
+            sys.exit("fetch: --id is required (a short label, e.g. uzemni-plan)")
+        return cmd_fetch(Path(rest[0]), rest[1], sid, title)
+    if cmd == "find":
+        return cmd_find(Path(rest[0]), rest[1], " ".join(rest[2:]))
+    if cmd == "list":
+        return cmd_list(Path(rest[0]))
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

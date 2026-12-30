@@ -50,6 +50,8 @@ class ListDoc:
             cells = t.add_row().cells
             for c, v in zip(cells, row):
                 c.text = str(v)
+        for col, w in zip(t.columns, widths):       # the grid widths too: LibreOffice ignores cell widths alone and splits the table evenly
+            col.width = Cm(w)
         for r in t.rows:
             for c, w in zip(r.cells, widths):
                 c.width = Cm(w)

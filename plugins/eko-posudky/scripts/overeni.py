@@ -11,6 +11,7 @@ finds what is unknown, why, and where to find it:
       why_unknown: "..."          # why we do not know it / why the text could not verify it
       where_to_find: "..."        # whom to ask, which register, which document
       in_plain: "..."             # how the plain version words it (the limit stated in ordinary words, or: sentence stands true without the mark)
+      needs_access: "..."         # optional: an access only the user can give (e.g. the ISOP/NDOP sign-in); the list then says what the plugin needs from them
       docs: [bp]                  # optional: documents that carry the marks (default: all)
       not_in_plain: ["17 m"]      # optional: strings the plain version must not contain (e.g. a guessed value)
 
@@ -27,6 +28,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
 
+import sources as srcmod
 import versions
 
 REQUIRED = {"why_unknown": "proč to nevíme", "where_to_find": "kde to zjistit", "in_plain": "jak to čte čistý text"}
@@ -76,12 +78,16 @@ def reasons(text: str) -> list:
 
 
 def owner_of(reason: str, items: list):
-    """The first entry whose `match` substring occurs in the reason (built-in entry last)."""
+    """The entry with the most specific match: the longest `match` substring found in the reason wins (ties: the earlier entry); built-in entry last.
+    A generic entry (e.g. "§") therefore cannot swallow the marks of a specific one."""
     f = fold(reason)
+    best, best_len = None, 0
     for e in items + [AUTO]:
-        if any(fold(str(s)) in f for s in e["match"] if str(s).strip()):
-            return e
-    return None
+        for s in e["match"]:
+            s = fold(str(s))
+            if s.strip() and s in f and len(s) > best_len:
+                best, best_len = e, len(s)
+    return best
 
 
 def cover(texts: list, items: list):
@@ -162,20 +168,34 @@ def build_list(case: Path):
     if subject:
         ld.para(subject, 12, False, 8)
     ld.para("Pracovní verze k revizi autorizovanou osobou. Seznam doplňuje verze posudku: v první a druhé verzi jsou tato místa v textu označena "
-            "žlutě jako [OVĚŘIT], v čistém textu jsou vyjádřena běžnou větou nebo vynechána. U každého místa je uvedeno, kde se v textu "
-            "projevuje, proč to nevíme, kde to zjistit a jak to čte čistý text. Rozpory mezi zdroji jsou v samostatném seznamu rozporů.", 10, False, 8)
+            "žlutě jako [OVĚŘIT], v čistém textu jsou vyjádřena běžnou větou nebo vynechána. Na seznamu zůstává jen to, co plugin nemohl zjistit "
+            "z veřejných zdrojů: buď k tomu potřebuje přístup, který může dát jen uživatel (označeno „Přístup“), nebo musí rozhodnout či potvrdit člověk "
+            "(označeno „Člověk“). Co plugin dohledal a přečetl sám, je v oddíle „Dohledáno z veřejných zdrojů“ na konci. Rozpory mezi zdroji jsou "
+            "v samostatném seznamu rozporů.", 10, False, 8)
+    verified = srcmod.rows_for_list(case, cfg)
     if not used:
         ld.para("V textu nejsou žádná místa k ověření.", 11, True)
     else:
         n = sum(count.values())
         ld.para(f"Počet míst k ověření: {len(used)} (značek v textu: {n})", 11, True, 4)
-        ld.summary(("Č.", "Místo k ověření", "Značek"), [(i, e["title"], count.get(e["title"], 0)) for i, e in enumerate(used, 1)], (1.2, 13.3, 2.5))
+        ld.summary(("Č.", "Místo k ověření", "Druh", "Značek"),
+                   [(i, e["title"], "Přístup" if e.get("needs_access") else "Člověk", count.get(e["title"], 0)) for i, e in enumerate(used, 1)],
+                   (1.0, 11.5, 2.5, 2.0))
         for i, e in enumerate(used, 1):
             where = locate(case, cfg, e)
             where_txt = "; ".join(f"{names.get(d, d or 'posudek')}: {h}" for d, h in where) or "v textu nenalezeno"
-            ld.entry(i, e["title"], [("Kde se projeví v textu", where_txt), ("Proč to nevíme", e["why_unknown"]),
-                                     ("Kde to zjistit", e["where_to_find"]), ("Jak to čte čistý text", e["in_plain"])])
-    return ld.save(case / "out" / "overeni.docx", f"{len(used)} points to verify, {sum(count.values())} marks")
+            rows = [("Kde se projeví v textu", where_txt), ("Proč to nevíme", e["why_unknown"]),
+                    ("Kde to zjistit", e["where_to_find"])]
+            if str(e.get("needs_access") or "").strip():
+                rows.append(("Co plugin potřebuje od vás", e["needs_access"]))
+            rows.append(("Jak to čte čistý text", e["in_plain"]))
+            ld.entry(i, e["title"], rows)
+    if verified:
+        ld.para("Dohledáno z veřejných zdrojů (plugin přečetl sám)", 14, True, 4, "2F5D3A")
+        ld.para("U každé položky je uložená kopie zdroje, adresa, datum stažení a doslovná citace, kterou kontrola nalezla v uložené kopii.", 10, False, 6)
+        for i, (claim, where, stitle, url, got, quote) in enumerate(verified, 1):
+            ld.entry(i, claim, [("Zdroj", stitle + (f" ({where})" if where else "")), ("Adresa", url), ("Staženo", got), ("Doslovná citace", quote)])
+    return ld.save(case / "out" / "overeni.docx", f"{len(used)} points to verify, {sum(count.values())} marks, {len(verified)} verified from public sources")
 
 
 if __name__ == "__main__":

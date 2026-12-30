@@ -18,6 +18,10 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
   eko.py check <case_dir> [doc_id]
   eko.py rozpory <case_dir>                      the list of contradictions only (out/rozpory.docx/pdf)
   eko.py overeni <case_dir>                      the list of points to verify only (out/overeni.docx/pdf)
+  eko.py law <case_dir> <act>|--standard [--date YYYY-MM-DD] [--par 83a]   current wording of an act from the e-Sbírka open data (cached, refreshed after 3 days)
+  eko.py fetch <case_dir> <url> --id <label>     store a public page / PDF in the case with address, time and checksum (evidence for `verified`)
+  eko.py find <case_dir> <id> "<phrase>"         passages of a stored source containing the phrase (to quote verbatim)
+  eko.py sources <case_dir>                      what is stored in the case; eko.py refresh = refresh cached acts older than 3 days
 """
 import json
 import os
@@ -245,6 +249,7 @@ def collect(argv):
         stage("visibility", "collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
     stage("maps", "collect/mapy.py", *pc, "--okruh", a.okruh, "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
           "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
+    stage("laws", "sources.py", "law", case, "--standard")     # current wording of the acts the text will cite; a failure is reported, not fatal
     if a.gbif:
         stage("gbif", "collect/gbif.py", footprint, case / "inputs" / "occurrence" / "gbif.csv")
     if a.ndop:
@@ -297,6 +302,10 @@ def main():
         return run_script("contradictions.py", *args)
     if cmd == "overeni":        # eko.py overeni <case_dir>: the list of points to verify only (build also writes it)
         return run_script("overeni.py", *args)
+    if cmd in ("law", "fetch", "find", "refresh"):
+        return run_script("sources.py", cmd, *args)
+    if cmd == "sources":
+        return run_script("sources.py", "list", *args)
     if cmd in ("build", "check"):
         return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)
     print(f"unknown command {cmd}\n{__doc__}")

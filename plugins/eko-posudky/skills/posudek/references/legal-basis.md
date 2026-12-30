@@ -1,10 +1,6 @@
 # Legal basis used in the documents (to confirm before signature)
 
-Provisions the finished documents rely on. **Status of all rows: unconfirmed in e-Sbírka** (e-Sbírka is normally
-unreachable from the cloud; secondary sources only). Act 114/1992 Sb. (ZOPK) is amended repeatedly (Act 148/2023
-Sb. on the single environmental opinion; changes of the exemption grounds are announced from 1. 1. 2027). The review
-notes must list every paragraph cited; the biologist confirms against the current wording. Check the effective
-wording with a web search of the current e-Sbírka text if the host is reachable; otherwise leave the `[OVĚŘIT]`. For a document dated 1. 1. 2027 or later, treat every paragraph number as unconfirmed.
+Provisions the finished documents rely on. **Where the wording comes from:** `eko.py law <case> --standard` (run by `collect`) stores the current wording of 114/1992, 395/1992, 189/2013, 289/1995 and 283/2021 from the e-Sbírka open data, with effective-from date and a list of later wordings already published (114/1992 and 289/1995 have one from 1. 1. 2027). Read the provision there (`eko.py law <case> 114/1992 --par 56`), cite it, record it in `verified`; `check` fails when a cited § ZOPK does not exist in the stored wording. The table below only lists what the documents usually rely on and the numbering they used before: read each row again in the stored wording before you reuse it. Anything not stored (regulations of regions, ČSN, SPPK) follows skill `dohledani-zdroju`.
 
 | Provision | Subject (as used in the documents) |
 |---|---|
@@ -20,7 +16,8 @@ wording with a web search of the current e-Sbírka text if the host is reachable
 | § 48–§ 51 ZOPK | specially protected species (general; plants; animals; minerals) – confirm exact numbering |
 | § 56 ZOPK | exemptions for specially protected species |
 | § 63 ZOPK | free landscape: fences and access (used in a chapter on fencing) |
-| § 67 ZOPK | authorisation of persons for assessments (autorizace) |
+| § 67 ZOPK | duty of the investor to have the effect of a serious intervention assessed ("hodnocení podle § 67") – read in the stored wording 2026-12 |
+| § 45j ZOPK | authorisation (autorizace): the assessment under § 45i odst. 2 or § 67 may be done only by an authorised natural person – read in the stored wording 2026-12 |
 | § 83a ZOPK (as cited in authority requests) | quoted by AOPK in requests for completion in the single procedure; cite only as "podle výzvy" and mark `[OVĚŘIT]` |
 | zák. 289/1995 Sb. (lesní zákon) § 14 odst. 2 | consent of the forest authority to structures within 50 m of a forest edge; the protective belt of forests was shortened to 30 m from 1. 1. 2024 for some cases – drawings may still show 50 m: quote both, `[OVĚŘIT]` |
 | vyhl. 395/1992 Sb., annex III | specially protected animals; categories KO (critically endangered), SO, O |
