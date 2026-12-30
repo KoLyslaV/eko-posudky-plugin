@@ -21,6 +21,14 @@ Unavailable layers are listed in `inputs/geodata/podklady.md` and become `[OVĚ�
 documentation) are skipped and listed: verify them in the cadastre and say so in `known_gaps`.
 `podklady.md` and `chranene_zajmy.md` may hold `[DOPLNIT …]` placeholders: resolve each before text from those files goes into a chapter (`check` fails on them).
 
+## Public sources read by procedure
+
+`collect` also runs three procedures of the skill `dohledani-zdroju` (a miss is listed under "source not obtained", never a failed stage):
+`usop` (decrees of nature parks and protected areas within 3 km, from the regional gazette), `zup` (the zoning plan in force for the municipality: register entry, then the plan documents) and, with `--krajina`, `archiv` (archive orthophotos of the site).
+Read what they stored (`eko.py sources <case>`), then use it: a plan or decree that is stored is quoted with `find` and recorded in `verified`; one that is not (a decree older than the electronic gazette, a municipal site that refused) goes to `verify` with what was tried.
+For measures look up the care standard with `eko.py sppk list` / `eko.py sppk <code> --case <case>` (e.g. A01002 protection of woody plants during construction). `eko.py probe` shows which sources answer on this computer.
+In a landscape-character document view the archive orthophotos (`inputs/archiv/prehled.jpg`, the single years) and state what changed in the landscape from what you see; heritage elements come from `inputs/kultura/kultura.md`.
+
 ## Footprint and distances
 
 If the real footprint of the works is smaller than the parcels (usual), draw it from the PD situation as GeoJSON in S-JTSK (EPSG:5514) into `inputs/geodata/zamer_obrys.geojson` and run

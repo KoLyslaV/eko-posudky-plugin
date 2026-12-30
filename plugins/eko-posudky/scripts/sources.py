@@ -47,7 +47,7 @@ TTL = timedelta(days=3)
 SPARQL = "https://opendata.eselpoint.gov.cz/sparql"
 SK = "https://slovník.gov.cz/datový/sbírka/pojem/"
 ELI = "https://opendata.eselpoint.gov.cz/esel-esb/eli/cz/sb/"
-UA = "eko-posudky-plugin"
+UA = "Mozilla/5.0 (X11; Linux x86_64; compatible; eko-posudky-plugin)"   # some state servers (ČÚZK geoportal) answer only browser-like agents
 MIN_QUOTE = 25
 # acts every assessment may cite (fetched together by `law <case> --standard`; collect does it too)
 STANDARD = ["114/1992", "395/1992", "189/2013", "289/1995", "283/2021"]
@@ -72,11 +72,22 @@ class FetchError(SystemExit):
     """A readable one-line failure (the callers print it and exit 3); never a traceback."""
 
 
+class _HttpsRedirect(urllib.request.HTTPRedirectHandler):
+    """Some municipal sites redirect an https address to a plain http one; restricted networks only tunnel https, so follow it over https."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if newurl.startswith("http://"):
+            newurl = "https://" + newurl[len("http://"):]
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_HttpsRedirect)
+
+
 def http_get(url: str, accept: str = "*/*", timeout: int = 120) -> tuple:
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": UA})
     host = urllib.parse.urlparse(url).netloc
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _OPENER.open(req, timeout=timeout) as r:
             return r.read(), r.headers
     except urllib.error.HTTPError as ex:
         if ex.code >= 500:
@@ -291,7 +302,8 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     body, h = http_get(url, timeout=120)
     ctype = (h.get("Content-Type") or "").split(";")[0].strip().lower()
-    ext = {"application/pdf": ".pdf", "text/html": ".html", "application/json": ".json", "text/xml": ".xml", "application/xml": ".xml"}.get(ctype, ".bin")
+    ext = {"application/pdf": ".pdf", "text/html": ".html", "application/json": ".json", "text/xml": ".xml", "application/xml": ".xml",
+           "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx"}.get(ctype, ".bin")
     raw = folder / f"{sid}{ext}"
     raw.write_bytes(body)
     text_file = None
@@ -305,6 +317,16 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
                 t.write_text("\n".join((pg.extract_text() or "") for pg in PdfReader(str(raw)).pages), encoding="utf-8")
             except Exception as ex:
                 print(f"[fetch] no text from the PDF ({ex}); a scanned PDF cannot be quoted - OCR it or treat the point as unread")
+        text_file = t.name if t.exists() and t.stat().st_size > 50 else None
+    elif ext == ".docx":
+        t = folder / f"{sid}.txt"
+        try:
+            from docx import Document
+            d = Document(str(raw))
+            parts = [p.text for p in d.paragraphs] + [" | ".join(c.text for c in r.cells) for tb in d.tables for r in tb.rows]
+            t.write_text("\n".join(parts), encoding="utf-8")
+        except Exception as ex:
+            print(f"[fetch] no text from the Word file ({ex})")
         text_file = t.name if t.exists() and t.stat().st_size > 50 else None
     elif ext in (".html", ".json", ".xml"):
         charset = re.search(r"charset=([\w-]+)", h.get("Content-Type") or "")
@@ -335,6 +357,19 @@ class _Links(HTMLParser):
         if tag == "a" and self._href is not None:
             self.links.append((re.sub(r"\s+", " ", "".join(self._text)).strip(), self._href))
             self._href = None
+
+
+def link_list(page: str, base: str) -> list:
+    """[(text, absolute address)] of the hyperlinks of an HTML page, without duplicates."""
+    p = _Links()
+    p.feed(page)
+    seen, out = set(), []
+    for text, href in p.links:
+        full = urllib.parse.urljoin(base, href)
+        if full not in seen and not full.startswith(("javascript:", "mailto:")):
+            seen.add(full)
+            out.append((text, full))
+    return out
 
 
 def cmd_links(url: str, grep: str | None) -> int:

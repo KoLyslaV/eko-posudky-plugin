@@ -1,0 +1,318 @@
+{
+ "built": "2026-12-30",
+ "source": "https://aopk.gov.cz/web/cz/platne-standardy",
+ "standards": [
+  {
+   "code": "A01 001",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Hodnocení stavu stromů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/01001_Hodnoceni+stavu+stromu.pdf/619ec8da-d933-abe5-3b77-394e13d5f3ee?t=1652775992089",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/01001_Tree+assessment.pdf/49775851-b9ab-90c7-1ebb-671dde232626?t=1652775993169",
+   "title_en": "Tree assessment"
+  },
+  {
+   "code": "A01 002",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Ochrana dřevin při stavební činnosti",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/01002_Ochrana+drevin.pdf/9ab5b6ac-0697-4b9c-e8c0-ddd9ea31a625?t=1652775993965",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/01002_PROTECTION+OF+WOODY.pdf/ea456af0-ff4b-a242-b60d-f577515ec2f9?t=1652775994385",
+   "title_en": "Protection of woody plants during development activities"
+  },
+  {
+   "code": "A02 001",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Výsadba stromů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/8775405/SPPKA02+001_V%C3%BDsadba+strom%C5%AF_II+revize_2025.pdf/92384673-550e-a9cf-0414-0d0517542096?t=1747740756251",
+   "url_en": null,
+   "title_en": null
+  },
+  {
+   "code": "A02 002",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Řez stromů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/8895437/SPPK+A02+002+%C5%98ez+strom%C5%AF_II+revize_2025.pdf/c67cf9ea-c2f5-e122-a091-18ce698747cc?t=1738829326251",
+   "url_en": null,
+   "title_en": null
+  },
+  {
+   "code": "A02 003",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Výsadba a řez keřů a lián",
+   "url_cs": "https://aopk.gov.cz/documents/20121/8775398/SPPKA02003_V%C3%BDsadba+a+%C5%99ez+ke%C5%99%C5%AF+a+li%C3%A1n_II+revize2025_oprava.pdf/cd23f63d-558e-5541-92d7-7d996328fb78?t=1741000347900",
+   "url_en": null,
+   "title_en": null
+  },
+  {
+   "code": "A02 004",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Bezpečnostní vazby a ostatní stabilizační systémy",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/02004_Bezpecnostni_vazby.pdf/b04d7387-160f-596b-b2d1-6d4e1e4310f0?t=1652775982702",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/02004_CROWN+SECURITY+SYSTEMS.pdf/dabb736a-cf40-8f2b-027a-7a1b0cfef1a0?t=1652775983489",
+   "title_en": "Crown security systems"
+  },
+  {
+   "code": "A02 005",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Kácení stromů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/02005_Kaceni_stromu.pdf/c19ef757-cee8-d90d-8de6-c72615a2e632?t=1652775984288",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/02005_TREE+FELLING.pdf/8c39bb63-2877-68e7-555b-5b0833191246?t=1652775984840",
+   "title_en": "Tree felling"
+  },
+  {
+   "code": "A02 006",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Ochrana stromů před úderem blesku",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/02006_Ochrana+stromu_pred_uderem_blesku.pdf/de1d1981-4fd9-1bd2-8d54-14b713ea689f?t=1652775985396",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/02006_PROTECTION+OF+TREES+AGAINST+LIGHTNING+STRIKE.pdf/945a5da3-91b7-71db-979c-f876a6a17263?t=1652775985906",
+   "title_en": "Protection of trees against lightning strike"
+  },
+  {
+   "code": "A02 007",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Úprava stanovištních poměrů dřevin",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/02007_Uprava_stanovistnich_pomeru.pdf/0ca7cff4-956d-7ff1-cadb-d1350fef05b3?t=1652775987354",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/02007_SPPKA_02007_eng.pdf/5dbd7775-dd90-0605-f06e-2181fada907a?t=1652775986567",
+   "title_en": "Alteration of tree and shrub habitats"
+  },
+  {
+   "code": "A02 008",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Zakládání a péče o porosty dřevin",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/SPPK_A02_008_ZAKLADANI+A+PECE+O+POROSTY_K+VYD%C3%81N%C3%8D-web.pdf/d18cdc4f-19d0-af27-e834-f599d458a48d?t=1697715521638",
+   "url_en": "https://aopk.gov.cz/documents/20121/8775377/SPPK_A-02-008_ZAKLADANI_A_PECE_O_POROSTY_eng.pdf/ae838a49-83e4-5a99-416c-fdcc5ccf8df1?t=1737038177008",
+   "title_en": "Planting and management of woody plant growths"
+  },
+  {
+   "code": "A02 009",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Speciální zásahy na stromech",
+   "url_cs": "https://aopk.gov.cz/documents/20121/8883072/SPPK+A+02+009+Specialni+zasahy+na+stromech_I.+revize.pdf/1fbd6483-7e53-3840-500f-403b8622a09c?t=1737546346752",
+   "url_en": null,
+   "title_en": null
+  },
+  {
+   "code": "A02 010",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Péče o dřeviny kolem veřejné dopravní infrastruktury",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/02010_Pece-o-dreviny-kolem-dopravni-infrastruktury.pdf/572edeb5-8617-e5e2-a04c-a75504bb3383?t=1652775990138",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/02010_CARE+OF+WOODY+PLANTS+ALONG+INFRASTRUCTURES.pdf/85f9f3c1-432d-98a0-25dd-751b03ebcc2a?t=1652775989314",
+   "title_en": "Care of woody plants along public transport infrastructures"
+  },
+  {
+   "code": "A02 011",
+   "series": "Řada A (arboristické standardy)",
+   "title_cs": "Péče o dřeviny kolem veřejné technické infrastruktury",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199516/02011_Pece_odreviny_kolem_+tech._infrast..pdf/4c37aa84-7c08-6f29-aaa1-a2f5df896f6e?t=1652775991521",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199516/02011_CARE+OF+WOODY+PLANTS+ALONG+UTILITY+LINES.pdf/78922121-3d23-f564-3830-3bb62d239509?t=1652775990870",
+   "title_en": "Care of woody plants along utility lines"
+  },
+  {
+   "code": "B02 001",
+   "series": "Řada B (voda v krajině)",
+   "title_cs": "Vytváření a obnova tůní",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199906/B_02_001_Technicka_zmena_standard_tune.pdf/6ee66d6f-d2aa-d9b5-877c-928187e75009?t=1659461255326",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199906/02001_CREATION+AND+RESTORATION+OF+POOL.pdf/98e1dbcb-1a2b-ec40-8876-a5697721cc15?t=1652776206211",
+   "title_en": "Creation and restoration of pools"
+  },
+  {
+   "code": "B02 002",
+   "series": "Řada B (voda v krajině)",
+   "title_cs": "Obnova vodního režimu rašelinišť a pramenišť",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199906/B_02_002_Standard_obnova_vodniho_rezimu_raselinist_a_pramenist.pdf/11222e74-2c3c-37cf-d031-bb9980b89c56?t=1659372210828",
+   "url_en": "https://aopk.gov.cz/documents/20121/8697188/SPPK-B-02-002_Obnova_vodniho_rezimu_raselinist_a_pramenist-eng.pdf/094ad7c8-d620-0cf4-836f-b71ff7fde5d5?t=1736345600431",
+   "title_en": "Renaturisation of the water regime of mires and springs"
+  },
+  {
+   "code": "B02 003",
+   "series": "Řada B (voda v krajině)",
+   "title_cs": "Revitalizace vodních toků a jejich niv",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199906/B-02-003-Standard_RVT_18088_SOPK_22_podpis.pdf/1109cd77-7bc9-c192-887b-d32bc071f80d?t=1669109820470",
+   "url_en": null,
+   "title_en": null
+  },
+  {
+   "code": "B02 004",
+   "series": "Řada B (voda v krajině)",
+   "title_cs": "Péče o vodní toky vč. břehových porostů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199906/SPPKB02004_Vodni-toky-a-brehove-porosty-22_final.pdf/22026126-387e-0881-e640-01f72509df22?t=1671452298303",
+   "url_en": "https://aopk.gov.cz/documents/20121/8697163/SPPK-B-02-004_Pece_o_vodni_toky_eng.pdf/729bfc72-59dd-951c-4a5d-8f0ed4e61ecd?t=1736345567778",
+   "title_en": "River management including bank vegetatiton"
+  },
+  {
+   "code": "B02 006",
+   "series": "Řada B (voda v krajině)",
+   "title_cs": "Rybí přechody",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199906/02006_Rybi_prechody.pdf/f704daf0-29f1-89b4-a6ee-f4bef4a09143?t=1652776207374",
+   "url_en": "https://aopk.gov.cz/documents/20121/8775353/SPPK_B-02-006_Ryb%C3%AD_p%C5%99echody_eng_v2.pdf/979db166-8e23-34f0-41e5-981c96e13f40?t=1738071523553",
+   "title_en": "Fish passes"
+  },
+  {
+   "code": "B02 007",
+   "series": "Řada B (voda v krajině)",
+   "title_cs": "Výstavba a rekonstrukce malých vodních nádrží přírodě blízkým způsobem",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199906/B-02-007-Standard-male-vodni-nadrze-2022.pdf/acab53c2-f0dd-1cad-2202-fda9ba50f1c6?t=1669123140763",
+   "url_en": "https://aopk.gov.cz/documents/20121/8775334/SPPK_B-02-007_Prirod%C4%9B_blizke_MVN_eng.pdf/1937fa66-219c-4dab-4480-fc2229db55ba?t=1737038042518",
+   "title_en": "Construction and reconstruction of small water reservoirs using a nature-friendly approach"
+  },
+  {
+   "code": "C01 002",
+   "series": "Řada C (ÚSES a krajinotvorné prvky)",
+   "title_cs": "Vytváření ÚSES (plány a projekty)",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199961/SPPK+C01+002+Vytv%C3%A1%C5%99en%C3%AD+%C3%9ASES_3.2024_.pdf/3901cc81-171c-af34-dfd9-61a1ea69693c?t=1711373785753",
+   "url_en": "https://aopk.gov.cz/documents/20121/8696974/SPPK-C-01-002_Vytv%C3%A1%C5%99en%C3%AD_%C3%9ASES_eng.pdf/050cfd59-e0c0-fb8f-9f2d-d4898f17705e?t=1736345086955",
+   "title_en": "Creating the territorial system of ecological stability (plans and projects)"
+  },
+  {
+   "code": "C02 003",
+   "series": "Řada C (ÚSES a krajinotvorné prvky)",
+   "title_cs": "Funkční výsadby ovocných dřevin v zemědělské krajině",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199961/02003_Funkcni_vysadby_ov._dr._v_zemedelske_krajine_2023.pdf/badd58f2-0fbf-4885-d799-2d02826c04b1?t=1680532750546",
+   "url_en": "https://aopk.gov.cz/documents/20121/8696917/SPPK-C-02-003_VysadbyOvocnychDrevin_eng.pdf/405ddf43-1dfe-a1d1-afe0-b6f5a46078f6?t=1748859458479",
+   "title_en": "Planting of fruit trees in the agricultural landscape"
+  },
+  {
+   "code": "C02 005",
+   "series": "Řada C (ÚSES a krajinotvorné prvky)",
+   "title_cs": "Péče o funkční výsadby ovocných dřevin",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199961/02005_Pece_o_funkcni_vysadby_ov_s.pdf/13af45e0-0825-9f2d-817d-91ca8bde8259?t=1652776245878",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199961/02005_MANAG._OF+FUNCTIONAL+PLANTINGSOF+FRUIT+WOODY+PLANTS.pdf/c8d98d24-a3bd-540c-09cc-f2708ee4d463?t=1652776245038",
+   "title_en": "Management of functional plantings of fruit woody plants"
+  },
+  {
+   "code": "C02 006",
+   "series": "Řada C (ÚSES a krajinotvorné prvky)",
+   "title_cs": "Zakládání a péče o genofondové plochy odrůd ovocných dřevin",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199961/02006_Zakladani_pece_o-genof._+plochy_odrud-ov._dr.pdf/b2488de1-7c57-5dcd-3aaf-73d42d935b41?t=1652776247254",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199961/02006_ESTABLISHMENT+AND+MANAGEMENT+OF+FRUIT+TREE+GENE+POOL+AREAS.pdf/944e2d2e-7df6-f44f-4466-72e049d04938?t=1652776246858",
+   "title_en": "Establishment and management of fruit tree gene pool areas"
+  },
+  {
+   "code": "C02 007",
+   "series": "Řada C (ÚSES a krajinotvorné prvky)",
+   "title_cs": "Krajinné trávníky",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1199961/02007_Krajinne_travniky.pdf/4820a7d8-8bb3-41e1-e461-7a113fe55818?t=1652776248404",
+   "url_en": "https://aopk.gov.cz/documents/20121/1199961/02007_GRASSLANDS.pdf/2af91c23-b072-74f3-9b3d-4b26f5169551?t=1652776247689",
+   "title_en": "Grasslands"
+  },
+  {
+   "code": "D02 001",
+   "series": "Řada D (péče o vybrané terestrické biotopy)",
+   "title_cs": "Obnova travních společenstev s využitím regionálních směsí",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200108/02001_Obnova_TP_s_vyuz._RS.pdf/d8c39289-4421-4091-f633-698f6294e4cf?t=1652776294145",
+   "url_en": "https://aopk.gov.cz/documents/20121/1200108/02001_RESTORATION+OF+GRASSLANDS+USING+REGIONAL+SEED+MIXTURES.pdf/b592a0cd-ba56-e124-ef22-74ed724e2dd6?t=1652776286572",
+   "title_en": "Restoration of grasslands using regional seed mixtures"
+  },
+  {
+   "code": "D02 002",
+   "series": "Řada D (péče o vybrané terestrické biotopy)",
+   "title_cs": "Obnova dlouhodobě neobhospodařovaných travních společenstev (vč. likvidace náletových dřevin)",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200108/02002_OBNOVA_DLOUHODOBE_NEOBHOSPODAROVANYCH_TS.pdf/0e0f3f8e-49ed-fae9-a48c-eb3d3a14b5e7?t=1652776286960",
+   "url_en": "https://aopk.gov.cz/documents/20121/8696726/SPPK-D-02_002_obnova_travnich_spolecenstev_eng.pdf/4805bb70-35dd-0c93-0f22-bb6557b2a411?t=1736344669593",
+   "title_en": "Restoration of long-term uncultivated grassland communities (including removal of tree and shrub species)"
+  },
+  {
+   "code": "D02 003",
+   "series": "Řada D (péče o vybrané terestrické biotopy)",
+   "title_cs": "Pastva",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200108/02003_Pastva_technicka_novela_2021.pdf/b890a831-912f-1585-c184-92adaf92e824?t=1652776288227",
+   "url_en": "https://aopk.gov.cz/documents/20121/1200108/02003_GRAZING_2021.pdf/4c228867-9f0e-95ca-ae5a-c2238df50a60?t=1652776287764",
+   "title_en": "Grazing"
+  },
+  {
+   "code": "D02 004",
+   "series": "Řada D (péče o vybrané terestrické biotopy)",
+   "title_cs": "Sečení",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200108/02004_Seceni.pdf/798a3b5b-d335-f524-2dd5-0d955f1e49d5?t=1652776289055",
+   "url_en": "https://aopk.gov.cz/documents/20121/1200108/02004_MOWING_OF_GRASSLANDS.pdf/d62f56de-3ab7-817a-76e6-26d0f3ab82da?t=1652776288653",
+   "title_en": "Mowing of grasslands"
+  },
+  {
+   "code": "D02 005",
+   "series": "Řada D (péče o vybrané terestrické biotopy)",
+   "title_cs": "Opatření ke zlepšení struktury lesních porostů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200108/02005_Opatreni_ke_zlepseni_dr._skladby_lesnich_porostu.pdf/c0a559c6-1eb9-9108-559e-d57f390c9d2b?t=1652776290120",
+   "url_en": "https://aopk.gov.cz/documents/20121/1200108/02005_MEASURES+TO+IMPROVE+THE+STRUCTURE+OF+FOREST+STANDS.pdf/c604086c-9867-f9ad-74aa-fdfe298ebbe8?t=1652776289533",
+   "title_en": "Measures to improve the structure of forest stands"
+  },
+  {
+   "code": "D02 006",
+   "series": "Řada D (péče o vybrané terestrické biotopy)",
+   "title_cs": "Disturbanční management na nelesních plochách",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200108/02006_Disturb_manag_na_neles_plochach.pdf/f5774221-dd72-0df6-2d3b-af2a31508891?t=1652776291121",
+   "url_en": "https://aopk.gov.cz/documents/20121/1200108/02006_DISTURBANCE+MANAGEMENT+ON+NON-FOREST+AREAS.pdf/5d9c1e90-d829-7381-8785-e82f7e572493?t=1652776292004",
+   "title_en": "Disturbance management on non-forest areas"
+  },
+  {
+   "code": "D02 007",
+   "series": "Řada D (péče o vybrané terestrické biotopy)",
+   "title_cs": "Likvidace vybraných invazních druhů rostlin (vč. následné péče o lokality)",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200108/D02007-standard+likvidace+vybran%C3%BDch+invazn%C3%ADch+rostlin_rev2023.pdf/952b0dde-0726-8e70-88a5-3011318f514e?t=1699281053911",
+   "url_en": "https://aopk.gov.cz/documents/20121/8696813/SPPK_D-02-007_Likvidace_invazn%C3%ADch_rostlin_eng.pdf/7e7ec658-6677-dbf3-e416-ea380b2d8e91?t=1737038005406",
+   "title_en": "Management of selected alien plant species"
+  },
+  {
+   "code": "E02 001",
+   "series": "Řada E (speciální opatření druhové ochrany)",
+   "title_cs": "Zřizování a provoz mobilních zábran pro obojživelníky podél komunikací",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200309/02001_ZRIZOVANI_A_PROVOZ_MOBILNICH_ZABRAN_PODEL_KOMUNIKACI.pdf/7f86592a-d585-fcd5-2d18-db63d9503b7f?t=1652776337941",
+   "url_en": "https://aopk.gov.cz/documents/20121/1200309/02001_INSTALLING+AND+OPERATING+MOBILE+SEASONAL+BARRIERS+ALONG+ROADS+TO+PROTECT+AMPHIBIANS.pdf/fff1b90d-7628-95af-f9fc-bc23f2c688ab?t=1652776340956",
+   "title_en": "Installing and operating mobile seasonal barriers along roads to protect amphibians"
+  },
+  {
+   "code": "E02 002",
+   "series": "Řada E (speciální opatření druhové ochrany)",
+   "title_cs": "Trvalá opatření k zajištění prostupnosti komunikací pro obojživelníky",
+   "url_cs": "https://aopk.gov.cz/documents/20121/4254527/E02002_standard_trvale_bariery_obojzivelnici_2025rev1_.pdf/127383ee-9db9-f881-edbd-7b796fd7de8e?t=1765978708842",
+   "url_en": null,
+   "title_en": null
+  },
+  {
+   "code": "E02 003",
+   "series": "Řada E (speciální opatření druhové ochrany)",
+   "title_cs": "Opatření k zajištění prostupnosti komunikací pro vydry a další drobné savce",
+   "url_cs": "https://aopk.gov.cz/documents/20121/4254509/E02003-Standard_vydra_Itechnicka_uprava_podpis.pdf/a5a045b5-7930-c89c-a156-f6d58d10336d?t=1690191452001",
+   "url_en": "https://aopk.gov.cz/documents/20121/4254509/SPPK_E-02-003_Opatreni_na_prostupnost_komunikaci_pro_vydry_eng.pdf/11a591c7-51e9-bc04-9790-0901e3108aab?t=1737037936724",
+   "title_en": "Measures to provide roads with permeability for the Eurasian ootter (Lutra lutra) and other small mammals"
+  },
+  {
+   "code": "E02 004",
+   "series": "Řada E (speciální opatření druhové ochrany)",
+   "title_cs": "Opatření k zabezpečení venkovního elektrického vedení proti zraňování ptáků",
+   "url_cs": "https://aopk.gov.cz/documents/20121/3626668/E020004_Ptaci_elvedeni_2023.pdf/996ae3a9-2cc1-5efd-003a-5f545955742e?t=1683790260131",
+   "url_en": "https://aopk.gov.cz/documents/20121/3626668/Standard_elvedeni_ptaci_SPPKE02004_EN.pdf/bec2475e-b65c-99a1-fe03-e7cfd14b66a7?t=1704351166349",
+   "title_en": "Measures for Protecting Birds on Power Lines"
+  },
+  {
+   "code": "E02 005",
+   "series": "Řada E (speciální opatření druhové ochrany)",
+   "title_cs": "Péče o stromy jako biotop vzácných druhů organismů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/5362546/SPPKE02005_Pece-o-stromy-jako-biotop_final-vcetne-podpisu.pdf/5ee1c49b-c6e8-b707-fc82-7ed5716a5e6d?t=1705916297113",
+   "url_en": "https://aopk.gov.cz/documents/20121/5362546/SPPK-E-02-005_P%C3%A9%C4%8De_o_stromy_jako_biotop_eng.pdf/80912e68-f54c-dbe5-2512-1ad831c7540d?t=1736338454235",
+   "title_en": "Treatment of trees as biotope of rare species of organism"
+  },
+  {
+   "code": "E02 006",
+   "series": "Řada E (speciální opatření druhové ochrany)",
+   "title_cs": "Ochrana hospodářských zvířat před útoky velkých šelem",
+   "url_cs": "https://aopk.gov.cz/documents/20121/4254514/SPPK_E02-006_standard_ochrana_hospodarskych_zvirat_rev2024-fin.pdf/78ed682b-e7b9-4d9d-56c0-08875ac9d109?t=1730799018132",
+   "url_en": null,
+   "title_en": null
+  },
+  {
+   "code": "E02 007",
+   "series": "Řada E (speciální opatření druhové ochrany)",
+   "title_cs": "Opatření v rámci prevence kolizí ptáků s transparentními a reflexními materiály (včetně přílohy)",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200309/E-02-007-Standard-prevence-kolizi-ptaku-2022-v2.zip/120f9f08-6208-09f5-e0b5-2e485b9aea66?t=1700141550167",
+   "url_en": "https://aopk.gov.cz/documents/20121/8775259/SPPK_E-02-007_Opatreni_na_prevenci_kolizi_ptaku_eng.zip/195f8447-2bae-fb7f-9f6c-e40b70f683f5?t=1737037820244",
+   "title_en": "Measures for prevention of bird collisions on transparent and reflective materials"
+  },
+  {
+   "code": "F02 005",
+   "series": "Řada F (návštěvnická infrastruktura)",
+   "title_cs": "Hraniční značení chráněných území a památných stromů",
+   "url_cs": "https://aopk.gov.cz/documents/20121/1200419/SPPK-F-02-005_ZnaceniCHU_04012023.pdf/bd498cd7-e2fa-2de0-eed9-4c622b139709?t=1672999232606",
+   "url_en": "https://aopk.gov.cz/documents/20121/8697317/SPPK-F-02-005_ZnaceniCHU_eng.pdf/3ab84a4a-0ea5-cb48-a868-7d0c06585df2?t=1736346748696",
+   "title_en": "Marking of protected area borders and monument trees"
+  }
+ ]
+}

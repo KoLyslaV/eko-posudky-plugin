@@ -1,0 +1,280 @@
+# Inventory of everything an assessment takes from the internet (bp = biological assessment, kr = landscape character,
+# par67 = assessment under § 67 ZOPK). One entry per kind of information.
+# status.live: true = a real run on a real case worked (status.where = cloud sandbox and/or the owner's computer; status.part = what part);
+#              false = not run live yet (a described procedure that nobody ran does not count).
+# `eko.py probe` checks the hosts of these sources on the computer it runs on (ids match scripts/probe.py).
+# human: what stays with a person even when the procedure works.
+sources:
+- id: ruian-parcely
+  need: Parcel number, area, land type, geometry
+  used_in:
+  - bp
+  - kr
+  - par67
+  command: eko.py collect
+  hosts:
+  - ags.cuzk.gov.cz
+  status:
+    live: true
+    where:
+    - cloud
+    - pc
+  human: Parcels merged or renumbered since the documentation are listed; the person confirms them in the cadastre.
+- id: aopk-gis
+  need: Protected areas, Natura 2000, ÚSES, VKP, habitats, memorial trees, bioregion, potential vegetation
+  used_in:
+  - bp
+  - kr
+  - par67
+  command: eko.py collect
+  hosts:
+  - gis.nature.cz
+  status:
+    live: true
+    where:
+    - cloud
+    - pc
+- id: cuzk-zabaged-dmr
+  need: Roads, water, forest, buildings (ZABAGED); terrain, visibility (DMR 5G, DMP 1G)
+  used_in:
+  - kr
+  - bp
+  command: eko.py collect --krajina
+  hosts:
+  - ags.cuzk.gov.cz
+  status:
+    live: true
+    where:
+    - cloud
+    - pc
+- id: chmi-climate
+  need: Climate normals 1991-2020
+  used_in:
+  - bp
+  - kr
+  command: eko.py collect
+  hosts:
+  - opendata.chmi.cz
+  status:
+    live: true
+    where:
+    - cloud
+- id: gbif
+  need: Occurrence records when no NDOP export exists
+  used_in:
+  - bp
+  - kr
+  command: eko.py collect --gbif
+  hosts:
+  - api.gbif.org
+  status:
+    live: true
+    where:
+    - cloud
+- id: esbirka-open-data
+  need: Current and dated wording of acts and decrees (114/1992, 395/1992, 189/2013, 289/1995, 283/2021, 318/2013, ...)
+  used_in:
+  - bp
+  - kr
+  - par67
+  command: eko.py law
+  hosts:
+  - opendata.eselpoint.gov.cz
+  status:
+    live: true
+    where:
+    - cloud
+- id: redlist-portal
+  need: Red List category of a species (2017 lists)
+  used_in:
+  - bp
+  - kr
+  command: eko.py redlist
+  hosts:
+  - portal23.nature.cz
+  status:
+    live: true
+    where:
+    - cloud
+- id: aopk-krajinny-raz
+  need: AOPK pages on landscape character
+  used_in:
+  - kr
+  command: eko.py fetch
+  hosts:
+  - aopk.gov.cz
+  status:
+    live: true
+    where:
+    - cloud
+- id: sppk-standard
+  need: Care standards SPPK (what a measure should look like)
+  used_in:
+  - bp
+  - par67
+  command: eko.py sppk (catalogue of 39 standards, fetch by code)
+  hosts:
+  - aopk.gov.cz
+  status:
+    live: true
+    where:
+    - cloud
+  note: 'Catalogue shipped in data/sppk-catalog.json; `eko.py sppk refresh` rebuilds it from the AOPK page (rendered in a browser). Fetch by code tested: A01 002
+    (English), A02 005 (Czech).'
+- id: ndop
+  need: Records of protected and Red List species by cadastral area
+  used_in:
+  - bp
+  - kr
+  - par67
+  command: eko.py ndop
+  hosts:
+  - portal23.nature.cz
+  - login.nature.cz
+  status:
+    live: true
+    where:
+    - pc
+  human: Needs the user's ISOP sign-in once (kind 2); full records of specially protected species need an AOPK contract.
+- id: zoning-plan
+  need: Zoning plan of the municipality (zone of the plot, ÚSES, biocentres, regulations)
+  used_in:
+  - bp
+  - kr
+  - par67
+  command: eko.py zup
+  status:
+    live: true
+    part: register and the municipality's own site (text PDF); the zone of a plot is not available
+    where:
+    - pc
+  note: "Tested live on one municipality with a Vismo-CMS hosted plan: register part, then the municipality's own site as fallback (text PDF stored, searchable). A hosting site that refuses robots with a protection page is not worked around. Zone geometry: NGUP UPD services need a token - not available."
+- id: protected-area-decree
+  need: Decree or plan of care of a nature park, small-scale protected area (conditions, zones)
+  used_in:
+  - bp
+  - kr
+  command: eko.py usop
+  status:
+    live: true
+    where:
+    - cloud
+    part: regional decrees since the electronic gazette
+  hosts:
+  - sbirkapp.gov.cz
+  note: 'Found and read live: a regional regulation of a small nature monument. A nature park set up by a district office decree of the 1990s is not in any electronic gazette: only the authority (krajský úřad) can provide it.'
+  human: 'A decree of a park or area set up before the electronic gazette: ask the regional office (odbor životního prostředí).'
+- id: geology
+  need: Geological and soil maps (ČGS)
+  used_in:
+  - kr
+  - bp
+  command: eko.py collect
+  hosts:
+  - mapy.geology.cz
+  status:
+    live: true
+    where:
+    - pc
+  note: Blocked from the Claude cloud, works on a normal computer (tested live with `collect`).
+- id: heritage
+  need: Monuments, heritage reserves and zones, archaeological areas (NPÚ)
+  used_in:
+  - kr
+  command: eko.py collect (kultura.py)
+  hosts:
+  - geoportal.npu.cz
+  - pamatkovykatalog.cz
+  - iispp.npu.cz
+  status:
+    live: true
+    where:
+    - pc
+  note: eko.py pamatky uses the NPU open-data CSV sets (works on pc); the catalogue web app has no public JSON API.
+- id: historic-imagery
+  need: Historical orthophotos and old maps of the site (landscape change)
+  used_in:
+  - kr
+  command: eko.py archiv
+  status:
+    live: true
+    where:
+    - pc
+  note: 'eko.py archiv: ČÚZK 1998-2023 plus CENIA 1950s orthophoto, II. and III. military survey; Stabilní katastr has no open service.'
+- id: kr-method
+  need: Method of the landscape-character assessment (Vorel et al. 2004 and the newer AOPK draft)
+  used_in:
+  - kr
+  command: eko.py fetch
+  status:
+    live: true
+    where:
+    - cloud
+  hosts:
+  - mzp.gov.cz
+  - aopk.gov.cz
+  note: 'Official, fetched and searched live: MŽP Metodický pokyn k § 12 odst. 4 ZOPK (Věstník MŽP 9/2017); AOPK page lists the 1999 Míchal method. The 2004 Vorel
+    et al. method has no stable official PDF: cite it from the author''s own copy or mark it for the biologist.'
+- id: inspire-parcels
+  need: Parcel geometry when RÚIAN lacks a parcel
+  used_in:
+  - bp
+  - kr
+  - par67
+  command: scripts/collect/geodata.py (backup)
+  hosts:
+  - services.cuzk.cz
+  status:
+    live: false
+    where:
+    - cloud
+    part: probe only
+- id: flood-zones
+  need: Flood zones and active zones (záplavová území)
+  used_in:
+  - bp
+  command: none
+  hosts:
+  - heis.vuv.cz
+  status:
+    live: false
+    where: []
+  human: Not collected; the water authority (vodoprávní úřad) confirms.
+- id: forest-data
+  need: Forest category, stands, owner (ÚHUL, OPRL)
+  used_in:
+  - bp
+  - kr
+  command: none (forest outline comes from ZABAGED)
+  status:
+    live: false
+    where: []
+  human: 'Forest category and owner: the forest authority or owner; not collected.'
+- id: soil-zpf
+  need: Agricultural land fund class (BPEJ), soil type
+  used_in:
+  - bp
+  command: none (land type comes from RÚIAN)
+  status:
+    live: false
+    where: []
+- id: uap-orp
+  need: Landscape dominants and values from the analytical documents (ÚAP) of the ORP
+  used_in:
+  - kr
+  command: none
+  status:
+    live: false
+    where: []
+  human: 'Not centrally available (NPÚ says so too): the building office of the ORP provides it.'
+- id: authority-contacts
+  need: Address and data box of the authority to contact
+  used_in:
+  - bp
+  - kr
+  - par67
+  command: none
+  status:
+    live: false
+    where: []
+  human: Taken from the authority's letter in the inputs.
