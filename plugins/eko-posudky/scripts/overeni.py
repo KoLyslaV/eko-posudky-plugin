@@ -13,6 +13,7 @@ finds what is unknown, why, and where to find it:
       in_plain: "..."             # how the plain version words it (the limit stated in ordinary words, or: sentence stands true without the mark)
       needs_access: "..."         # optional: an access only the user can give (e.g. the ISOP/NDOP sign-in); the list then says what the plugin needs from them
       docs: [bp]                  # optional: documents that carry the marks (default: all)
+      plain_contains: ["není doloženo"]   # optional but recommended: words the plain version really contains (check verifies them)
       not_in_plain: ["17 m"]      # optional: strings the plain version must not contain (e.g. a guessed value)
 
 Marks that begin with `doplnit` (identification data the case did not supply) are covered by a built-in entry.

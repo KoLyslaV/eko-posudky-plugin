@@ -1,6 +1,6 @@
 # case.yaml - everything the biologist knows that no public database holds. Every value carries its source.
 # Do not invent: an unknown value stays empty and goes to `known_gaps`. Dates as written in the documents.
-case: {id: "", name: "__NAME__"}
+case: {id: "", name: "__NAME__"}      # id: optional short label (folder name is fine); nothing depends on it
 analysis_date: ""          # date of the live data queries, "d. m. rrrr" (system clock)
 
 zamer:                     # the project, from the project documentation (PD) and the client's request

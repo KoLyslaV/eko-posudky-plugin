@@ -57,3 +57,5 @@ Fill the title-page and identification fields (`objednatel`, `investor`, `projek
 - Field-visit dates differ between sources, photo captions and the biologist's notes: use the photo-documented dates and flag the difference.
 - A felling permit needs the stem circumference at 130 cm; a measured diameter is converted (π·d) and marked "cca" (the table adds "cca" itself: enter the plain number).
 - The authority's requirements are a checklist: put them in `vyzva_pozadavky` so a table maps each requirement to the chapter that answers it.
+
+File names from macOS or Word exports are often in decomposed Unicode (NFD): a name typed with its visible diacritics then "does not exist". Use a shell glob (`*.docx`) or list the folder with `python3 -c 'import os;print(os.listdir("."))'` and copy the names from there.

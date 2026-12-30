@@ -25,18 +25,19 @@ Write in `where_to_find` what you tried ("Zkoušeno: e-Sbírka otevřená data, 
 
 ## Find, store, read, prove
 
-1. **Fetch with the scripts, not from memory.** `eko.py law <case> <act>` (laws, decrees), `eko.py redlist <case> "Latin name"` (Red List category), `eko.py fetch <case> <url> --id <label>` (any public page or PDF; `eko.py links <url> --grep <text>` lists a page's downloads, WebSearch finds the page).
+1. **Fetch with the scripts, not from memory.** `eko.py law <case> <act>` (laws, decrees), `eko.py redlist <case> "Latin name"` (Red List category), `eko.py fetch <case> <url> --id <label>` (`--id` is required; any public page or PDF; `eko.py links <url> --grep <text>` lists a page's downloads, WebSearch finds the page).
    The script stores the copy in `inputs/sources/` and writes address, time and SHA-256 to `manifest.json`. A page you only saw through a search snippet is not read.
 2. **Read the part you rely on.** `eko.py find <case> <id> "<phrase>"` prints the passages; for a law `eko.py law <case> <act> --par 83a` prints the paragraph. Read the surrounding provision, not only the hit (an exemption may sit in the next paragraph).
 3. **Record it** in `case.yaml → verified`: `id`, `claim` (what the text says because of it), `source` (the manifest id), `quote` (verbatim, at least 25 characters, from the stored text), optional `where`.
    `check` fails when the source is not in the manifest, the stored copy changed, or the quote is not in it. A quote you cannot find is a claim you did not read: go back to the source or write the point into `verify`.
-4. **Say which wording you rely on.** Acts are amended: the manifest records the effective-from date and lists later wordings already published (`future_wordings`). When one falls into the validity of the assessment, the text names both.
+4. **Claim no more than the quote shows.** The text may use a source only for what the quoted passage says: one letter of a paragraph does not support the whole paragraph, a page that lists a method does not support a description of its content, a Red List row supports its category and its group (Cévnaté rostliny, Obratlovci, Bezobratlí …: cite the list of that group; the edition year is in the volume PDF `…/publik_syst/files/rl_cevnate2017.pdf`, `rl_obratlovci2017.pdf`, `rl_bezobratli2017.pdf`, fetch it when you need to cite it). Record one `verified` entry per use if the passages differ. The independent reviewer checks this.
+5. **Say which wording you rely on.** Acts are amended: the manifest records the effective-from date and lists later wordings already published (`future_wordings`). When one falls into the validity of the assessment, the text names both.
 
 ## Where each kind of source is
 
 | Need | Where | How | Status (2026-12-30) |
 |---|---|---|---|
-| Acts and decrees in the current or a dated wording (114/1992, 395/1992 annex II–IV species, 189/2013, 289/1995, 283/2021, 318/2013 list of EVL and their subjects) | e-Sbírka open data `opendata.eselpoint.gov.cz` (SPARQL), no key | `eko.py law <case> <act> [--date] [--par]`; `--standard` = the five common acts (collect does it); cache `~/.eko-posudky/cache`, refreshed after 3 days; `eko.py refresh` | works, tested live |
+| Acts and decrees in the current or a dated wording (114/1992, 395/1992 annex II–IV species, 189/2013, 289/1995, 283/2021, 318/2013 list of EVL and their subjects) | e-Sbírka open data `opendata.eselpoint.gov.cz` (SPARQL), no key | `eko.py law <case> <act> [--date] [--par]`; `--standard` = the five common acts (collect does it); cache `~/.eko-posudky/cache`, refreshed after 3 days; `eko.py refresh` | works, tested live. `--date YYYY-MM-DD` stores that wording as `zakon-<n>-<year>-k-<date>`; `--standard` also stores the next published wording (`…-od-<date>`), and `check` notes a cited § that the later wording drops |
 | The e-Sbírka REST API `api.e-sbirka.gov.cz` | needs an API key (a registration form sent by data box, decided in about 10 working days) | not used; the open data above carry the same wording | key not held |
 | Parcels: number, area, land type, land use, geometry | RÚIAN (ČÚZK), already in `collect`; INSPIRE cadastral parcels WFS `services.cuzk.cz/wfs/inspire-cp-wfs.asp` (geometry only) | `eko.py collect` | works. Parcels missing in RÚIAN are merged or renumbered since the documentation: say so, do not invent |
 | Ownership, encumbrances (not needed for an assessment) | the cadastre viewer `nahlizenidokn.cuzk.gov.cz` is a form for people with a bot check | not automated | not used |

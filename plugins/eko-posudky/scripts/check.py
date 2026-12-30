@@ -14,6 +14,7 @@ no marks at all, differs from the clean version only where the chapters carry a 
 (rozpory.docx) and the list of points to verify (overeni.docx: every [OVĚŘIT] mark belongs to an entry of case.yaml → verify).
 """
 import json
+import os
 import re
 import yaml
 import sys
@@ -181,6 +182,17 @@ def main(case: Path, doc_id: str | None = None) -> int:
                 fails.append(f"contradiction '{e['title']}' lacks {', '.join(cx.missing_fields(e))} (needed for the list of contradictions)")
         if items and not (case / "out" / "rozpory.docx").exists():
             fails.append("the list of contradictions is missing (out/rozpory.docx): run `build` or `eko.py rozpory <case>`")
+    def unfinished(txt, label):
+        """Placeholders, a cut-off sentence, the test author profile - outside an [OVĚŘIT] mark, in any version."""
+        unmarked = re.sub(r"\[OVĚŘIT[^\]]*\]", " ", txt)
+        for pat, what in ((r"(?i)\b(?:doplnit|doplňte|todo|xxx)\b", "a placeholder to fill in"),
+                          (r"[A-Za-zÀ-ž]\.\.(?!\.)", "a double period (a sentence cut off or a join of two texts)"),
+                          (r"(?i)zkušební údaje", "the test author profile (set the real one: eko.py profile --jmeno … --adresa … --ico … --autorizace …)")):
+            m_ = re.search(pat, unmarked)
+            if m_ and not (what.startswith("the test") and os.environ.get("EKO_ALLOW_TEST_PROFILE")):
+                ctx = unmarked[max(0, m_.start() - 40): m_.end() + 30].replace("\n", " ")
+                fails.append(f"{label}: unfinished text outside an [OVĚŘIT] mark – {what}: '…{ctx}…' (write the content, mark it [OVĚŘIT: …] with a verify entry, or delete it)")
+
     # 5d. the plain version (invariant 2): no marks at all, the draft notice stays, the competitor tool is not named, and the text differs from
     # the clean version only where a chapter gives its own plain wording ([[ marked ==> plain ]]) or an identification cell reads "neuvedeno"
     plain_p = case / "out" / vs.variant_name(doc_id, "plain")
@@ -216,12 +228,16 @@ def main(case: Path, doc_id: str | None = None) -> int:
                 x, y = next(((x, y) for x, y in changed if x != y), ([""], [""]))
                 fails.append(f"{plain_p.name} differs from the clean version in {n_changed} line(s) but the chapters have only {st['overrides']} plain wording(s) "
                              f"[[ … ==> … ]] and {st['missing_cells']} missing identification cell(s), e.g. '{(x or [''])[0][:70]}' vs '{(y or [''])[0][:70]}': rebuild all versions")
+        unfinished(ptext, "plain version")
         flat_p = re.sub(r"\s+", " ", ptext)
         for e in cx.items_with_rejected(cfg, doc_id):
             for bad in e["not_in_text"]:
                 if re.search(r"(?<![\d,])" + re.escape(re.sub(r"\s+", " ", str(bad))), flat_p):
                     fails.append(f"the plain version still contains '{bad}' (rejected value of '{e['title']}')")
         for e in ov.entries(cfg):
+            for need_ in (e.get("plain_contains") or []) if ov.applies(e, doc_id) else []:      # the sentence the entry says the plain version contains
+                if re.sub(r"\s+", " ", str(need_)) not in flat_p:
+                    fails.append(f"the plain version does not contain '{need_}', which verify entry '{e['title']}' says it states (in_plain and the text disagree)")
             for bad in (e.get("not_in_plain") or []) if ov.applies(e, doc_id) else []:
                 if re.search(r"(?<![\d,])" + re.escape(re.sub(r"\s+", " ", str(bad))), flat_p):
                     fails.append(f"the plain version contains '{bad}', which must not stand there without verification ('{e['title']}')")
@@ -242,6 +258,7 @@ def main(case: Path, doc_id: str | None = None) -> int:
     for e in vitems:
         if not all_count.get(e["title"]):
             print(f"note: verify entry '{e['title']}' matches no [OVĚŘIT] mark in any document of the case (remove it or fix `match`)")
+    unfinished(text, "this version")
     # 5f. what the document claims to have read: `verified` records must point to a stored, unchanged source that contains the quote;
     # legal citations must exist in the stored wording of the act; points to verify that a public source answers are not left on the list
     ev_problems, ev_notes = src.check_evidence(case, cfg)

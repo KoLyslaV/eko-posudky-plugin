@@ -68,10 +68,27 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+class FetchError(SystemExit):
+    """A readable one-line failure (the callers print it and exit 3); never a traceback."""
+
+
 def http_get(url: str, accept: str = "*/*", timeout: int = 120) -> tuple:
     req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read(), r.headers
+    host = urllib.parse.urlparse(url).netloc
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read(), r.headers
+    except urllib.error.HTTPError as ex:
+        if ex.code >= 500:
+            raise
+        raise FetchError(f"[fetch] {host}: HTTP {ex.code} {ex.reason} - the page does not exist or refuses automated requests ({url[:120]})")
+    except urllib.error.URLError as ex:
+        why = str(ex.reason)
+        hint = (" The network setting of this environment does not allow the host: ask the person to allow it (Claude cloud: environment network settings); "
+                "on a normal computer check the connection and the address." if "403" in why or "Tunnel" in why else " Check the connection and the address.")
+        raise FetchError(f"[fetch] {host}: cannot connect ({why}).{hint} Write what you tried into where_to_find; do not claim the source was read.")
+    except TimeoutError:
+        raise FetchError(f"[fetch] {host}: timed out after {timeout} s - try again later, or treat the point as unread")
 
 
 def sparql(query: str) -> list:
@@ -233,7 +250,8 @@ def get_law(num: int, year: int, when: str, refresh: bool = False) -> dict:
 def cmd_law(case: Path, ref: str, when: str, par: str | None, sid: str | None, refresh: bool = False) -> int:
     num, year = parse_act(ref)
     info = get_law(num, year, when, refresh)
-    sid = sid or f"zakon-{num}-{year}"
+    default_id = f"zakon-{num}-{year}"
+    sid = sid or (default_id if when == date.today().isoformat() else f"{default_id}-k-{when}")   # a dated wording never overwrites the current one
     dest = case / "inputs" / "sources" / f"{sid}.txt"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(info["text_file"], dest)
@@ -446,7 +464,7 @@ def check_citations(case: Path, cfg: dict, text: str) -> tuple:
     if not cites and not re.search(r"§\s*\d", text):
         return [], []
     laws = [e for e in load_manifest(case) if e.get("kind") == "law"]
-    zopk = next((e for e in laws if e["id"].startswith("zakon-114-1992")), None)
+    zopk = next((e for e in laws if e["id"] == "zakon-114-1992"), None)
     if not laws:
         if str(cfg.get("law_not_fetched") or "").strip():
             return [], [f"no legal wording fetched: {cfg['law_not_fetched']}"]
@@ -466,7 +484,13 @@ def check_citations(case: Path, cfg: dict, text: str) -> tuple:
             if not any(l == lab or l.startswith(lab + " ") for l in labels):
                 problems.append(f"the text cites {lab} ZOPK, but that provision does not exist in the stored wording effective from {zopk.get('effective_from')} "
                                 "(wrong number, repealed, or a different act) - look it up with `eko.py law <case> 114/1992 --par N`")
-    return problems, notes
+        for later in (e for e in laws if e["id"].startswith("zakon-114-1992-od-")):     # a cited provision that a published later wording removes or renumbers
+            lab_later = {l[1:l.index("]")] for l in text_of(case, later).splitlines() if l.startswith("[")}
+            for par, odst, pism in cites:
+                lab = " ".join([f"§ {par}"] + ([odst] if odst else []) + ([pism] if pism else []))
+                if any(l == lab or l.startswith(lab + " ") for l in labels) and not any(l == lab or l.startswith(lab + " ") for l in lab_later):
+                    notes.append(f"{lab} ZOPK exists in the current wording but not in the wording effective from {later.get('effective_from')} - say so in the text")
+    return problems, list(dict.fromkeys(notes))
 
 
 def rows_for_list(case: Path, cfg: dict) -> list:
@@ -507,6 +531,10 @@ def main(argv: list) -> int:
             for act in STANDARD:
                 try:
                     cmd_law(Path(rest[0]), act, when, None, None, refresh)
+                    num_, year_ = parse_act(act)       # also the next published wording, when one exists: the assessment may fall under it
+                    later = [o for o, _, _ in wordings(num_, year_) if o > when]
+                    if later:
+                        cmd_law(Path(rest[0]), act, min(later), None, f"zakon-{num_}-{year_}-od-{min(later)}", refresh)
                 except SystemExit as ex:
                     print(f"[law] {act}: {ex}")
                     bad += 1

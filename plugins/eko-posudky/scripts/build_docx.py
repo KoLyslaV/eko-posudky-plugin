@@ -665,7 +665,8 @@ def build_variant(case: Path, doc_id: str | None, variant: str):
         themes.apply(out, out, theme)
         themes.fix_toc_pages(out, out)
         pdf = out.with_suffix(".pdf")
-    print(f"built {out.name} (theme {theme or 'plain'}); pdf {pdf.name}; page numbers found {len(pages)}, missing {len(missing)}")
+    total = len(meta["headings"]) + len(meta["captions"])
+    print(f"built {out.name} (theme {theme or 'plain'}); pdf {pdf.name}; headings and captions located in the PDF: {total - len(missing)} of {total}")
     for m in missing[:8]:
         print("  no page for:", m)
 

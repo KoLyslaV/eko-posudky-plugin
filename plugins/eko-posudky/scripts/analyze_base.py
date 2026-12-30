@@ -231,7 +231,7 @@ def main(case: Path):
                                                                       for k_, lbl in (("toky", "vodní tok"), ("vod_plochy", "vodní plocha"), ("mokrady", "mokřad")) if prox["layers"].get(k_))])
     ref_zajmy = ("vlastní měření; les, vodní tok, vodní plocha a mokřad od obrysu záměru, ostatní od hranice pozemků" if prox
                  else "vlastní měření od hranice pozemků")
-    snip["tab_zajmy"] = md_table(["Chráněný zájem", "Výskyt (✓ ano, X ne)", f"Poznámka ({ref_zajmy})"], ov)
+    snip["tab_zajmy"] = md_table(["Chráněný zájem", "Přímo na ploše záměru (✓ ano, X ne)", f"Poznámka ({ref_zajmy})"], ov)
     gaps.append("tab_zajmy is generated from the geodata only: add the rows that need the biologist's judgement (woody plants outside forest, general protection §5/§5a, "
                 "protected species, landscape character) in the chapter text or via analyze_extra.py.")
 
