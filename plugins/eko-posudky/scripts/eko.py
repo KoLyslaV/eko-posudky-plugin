@@ -124,6 +124,9 @@ def profile(argv):
 
 def new_case(argv):
     import yaml
+    if not argv or argv[0].startswith("-"):
+        print('usage: eko.py new-case <case_dir> --name "<záměr>" [--docs bp,kr,par67]   (the case folder name must not start with "-")')
+        return 2
     case = Path(argv[0])
     name = argv[argv.index("--name") + 1] if "--name" in argv else case.name
     for d in ("inputs/geodata", "inputs/kultura", "inputs/occurrence", "inputs/fusion", "inputs/photos", "inputs/pd", "work", "content", "out"):
@@ -255,7 +258,7 @@ def collect(argv):
     stage("proximity", "proximity.py", footprint, case / "work" / "proximity.json")
     if a.vyska:
         stage("visibility", "collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
-    stage("maps", "collect/mapy.py", *pc, "--okruh", a.okruh, "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
+    stage("maps", "collect/mapy.py", *pc, "--okruh", (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
           "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
     stage("laws", "sources.py", "law", case, "--standard")     # current wording of the acts the text will cite; a failure is reported, not fatal
 
@@ -326,6 +329,8 @@ def main():
     if cmd == "probe":
         return run_script("probe.py", *args)
     if cmd == "sources":
+        if "--remove" in args:      # eko.py sources <case> --remove <id>
+            return run_script("sources.py", "remove", args[0], args[args.index("--remove") + 1])
         return run_script("sources.py", "list", *args)
     if cmd in ("build", "check"):
         return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)

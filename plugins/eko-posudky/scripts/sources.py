@@ -337,6 +337,9 @@ def cmd_fetch(case: Path, url: str, sid: str, title: str | None) -> int:
     save_entry(case, {"id": sid, "kind": "web", "title": title or url, "url": url, "retrieved_at": now_iso(), "file": raw.name,
                       "text_file": text_file, "sha256": sha256(raw), "bytes": len(body), "content_type": ctype})
     print(f"[fetch] {sid}: {len(body)//1024} kB {ctype}, text copy: {text_file or 'NONE (the quote check needs a text copy – scanned PDF? install poppler)'} -> {raw}")
+    if text_file:       # what was really stored: the first lines, so a wrong document (a search hit for another area) is noticed at once
+        head = " / ".join(l.strip() for l in (folder / text_file).read_text(encoding="utf-8", errors="replace").splitlines() if l.strip())[:220]
+        print(f"[fetch] begins: {head}")
     return 0
 
 
@@ -419,7 +422,7 @@ def cmd_redlist(case: Path, names: list) -> int:
                           "origin": "result page of portal23.nature.cz/redlist reduced to its rows"})
         hit = [r for r in rows if fold(r).startswith(fold(name))]
         print(f"[redlist] {name}: " + ("; ".join(hit) if hit else ("rows: " + "; ".join(rows[:3]) if rows else "NOT FOUND in the Red Lists (not listed = not threatened / or another spelling)")) + f"  [{sid}]")
-        rc = rc or (0 if rows else 1)
+        # a species that is not on the Red Lists is an answer, not a failure: the exit code stays 0 (an unreachable portal raises FetchError)
     return rc
 
 
@@ -436,6 +439,23 @@ def cmd_find(case: Path, sid: str, phrase: str) -> int:
             hits += 1
     print(f"[find] {hits} line(s) in {sid}")
     return 0 if hits else 1
+
+
+def cmd_remove(case: Path, sid: str) -> int:
+    """Take a wrongly stored source out of the manifest (and move its files to inputs/sources/_removed/). A `verified` record that cites it fails `check`."""
+    man = load_manifest(case)
+    hit = [e for e in man if e["id"] == sid]
+    if not hit:
+        sys.exit(f"remove: no source '{sid}' in the manifest (see: eko.py sources <case>)")
+    folder = case / "inputs" / "sources"
+    (folder / "_removed").mkdir(exist_ok=True)
+    for key in ("file", "text_file"):
+        f = folder / str(hit[0].get(key) or "")
+        if hit[0].get(key) and f.exists():
+            f.rename(folder / "_removed" / f.name)
+    manifest_path(case).write_text(json.dumps([e for e in man if e["id"] != sid], ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"[remove] {sid} taken out of the manifest; files kept in inputs/sources/_removed/")
+    return 0
 
 
 def cmd_list(case: Path) -> int:
@@ -589,6 +609,8 @@ def main(argv: list) -> int:
         return cmd_find(Path(rest[0]), rest[1], " ".join(rest[2:]))
     if cmd == "list":
         return cmd_list(Path(rest[0]))
+    if cmd == "remove":
+        return cmd_remove(Path(rest[0]), rest[1])
     print(__doc__)
     return 2
 

@@ -19,6 +19,8 @@ The queries take several minutes (geodata about 1 min, visibility, relief and la
 Each stage prints a line; the last line is `[eko] collect finished …`. `WITH PROBLEMS: …` lists unavailable layers and skipped parcels (exit 0); a failed stage gives exit 3 and its cause is printed above.
 Unavailable layers are listed in `inputs/geodata/podklady.md` and become `[OVĚŘIT]`; copy every listed problem into `known_gaps`. Parcels missing from RÚIAN (merged or renumbered since the
 documentation) are skipped and listed: verify them in the cadastre and say so in `known_gaps`.
+`collect` takes 10–15 minutes (the sources answer slowly; an assistant command is cut off after 10 minutes): start it in the background, for example `nohup … > work/collect.log 2>&1 &`, and read the log until it says `collect finished`.
+
 `podklady.md` and `chranene_zajmy.md` may hold `[DOPLNIT …]` placeholders: resolve each before text from those files goes into a chapter (`check` fails on them).
 
 ## Public sources read by procedure
@@ -27,7 +29,7 @@ documentation) are skipped and listed: verify them in the cadastre and say so in
 `usop` (decrees of nature parks and protected areas within 3 km, from the regional gazette), `zup` (the zoning plan in force for the municipality: register entry, then the plan documents) and, with `--krajina`, `archiv` (archive orthophotos of the site).
 Read what they stored (`eko.py sources <case>`), then use it: a plan or decree that is stored is quoted with `find` and recorded in `verified`; one that is not (a decree older than the electronic gazette, a municipal site that refused) goes to `verify` with what was tried.
 For measures look up the care standard with `eko.py sppk list` / `eko.py sppk <code> --case <case>` (e.g. A01002 protection of woody plants during construction). `eko.py probe` shows which sources answer on this computer.
-In a landscape-character document view the archive orthophotos (`inputs/archiv/prehled.jpg`, the single years) and state what changed in the landscape from what you see; heritage elements come from `inputs/kultura/kultura.md`.
+In a landscape-character document view the archive orthophotos (`inputs/archiv/prehled.jpg`, the single years) and state what changed in the landscape from what you see; heritage elements come from `inputs/kultura/kultura.md` (distances, made by `collect`) and `inputs/kultura/pamatky.md` (the NPÚ list of monuments of the municipality, `eko.py pamatky`).
 
 ## Footprint and distances
 

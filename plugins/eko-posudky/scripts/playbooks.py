@@ -385,8 +385,9 @@ SBIRKAPP = "https://sbirkapp.gov.cz"
 
 
 def stems(name: str) -> list:
-    """Search stems for a title in declined Czech: 'Zlatý les' is 'Zlatého lesa' in the decree, so search the first 5 letters of each word."""
-    return [w[:max(5, len(w) - 3)] for w in re.findall(r"\w{4,}", name)][:2]
+    """Search stems for a title in declined Czech: 'Zlatý les' is 'Zlatého lesa' in the decree. A stem drops at most the last two letters and is
+    never shorter than 6 letters (a 5-letter stem once matched the decree of a different area with a similar name)."""
+    return [w[:min(len(w), max(6, len(w) - 2))] for w in re.findall(r"\w{4,}", name)][:2]
 
 
 def cmd_usop(case: Path) -> int:
@@ -427,6 +428,9 @@ def cmd_usop(case: Path) -> int:
                     report.append((kind, name, "FOUND", f"{sid}: {line[:140]}"))
                 except S.FetchError as ex:
                     print(ex)
+        elif str(o.get("KAT") or "") in ("NPR", "NPP") and not any(r[1] == name for r in report):
+            report.append((kind, name, "NOT IN THE REGIONAL GAZETTE", "a national reserve or monument is declared by a decree of the Ministry of the Environment in the Collection of Laws (not the regional gazette): find its number "
+                           f"with a web search (\"vyhláška o vyhlášení národní přírodní památky/rezervace {name}\") and store it with `eko.py law <case> <number>/<year>` (e-Sbírka open data), then `find` the protection conditions"))
         elif not any(r[1] == name for r in report):
             report.append((kind, name, "NOT IN THE REGIONAL GAZETTE", "the decree may predate the electronic gazette (parks set up in the 1990s by district offices); the authority (krajský úřad, odbor životního prostředí) holds it - a person asks; the AOPK layer says only that the area exists"))
     txt = out / "usop.md"
