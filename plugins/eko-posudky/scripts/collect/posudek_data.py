@@ -217,7 +217,7 @@ def _ramec(ax, bbox, titul):
     ax.text(x0 + L / 2, y0 + w * 0.015, f"{L} m" if L < 1000 else f"{L // 1000} km", ha="center", fontsize=9,
             bbox=dict(facecolor="white", alpha=0.7, edgecolor="none", pad=1))
     xn, yn = bbox[2] - w * 0.05, bbox[3] - (bbox[3] - bbox[1]) * 0.12
-    ax.annotate("S", xy=(xn, yn + w * 0.06), xytext=(xn, yn), ha="center", fontsize=12, fontweight="bold",
+    ax.annotate("sever", xy=(xn, yn + w * 0.06), xytext=(xn, yn - w * 0.012), ha="center", fontsize=9, fontweight="bold",     # "S" read as "south"
                 arrowprops=dict(arrowstyle="-|>", color="black", lw=1.5))
     ax.set_xlim(bbox[0], bbox[2]); ax.set_ylim(bbox[1], bbox[3]); ax.set_xticks([]); ax.set_yticks([])
     ax.set_title(titul, fontsize=10)

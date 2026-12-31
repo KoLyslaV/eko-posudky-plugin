@@ -25,6 +25,8 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geodata as G  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import viewpoints  # noqa: E402
 
 CUZK2 = 'https://ags.cuzk.gov.cz/arcgis2/rest/services'
 
@@ -160,6 +162,8 @@ def main():
     ax.legend(handles=hnd + ax.get_legend_handles_labels()[0][:1], loc='upper left', fontsize=8, framealpha=.9)
     P._ramec(ax, bbox, f'Viditelnost záměru {a.nazev} (výška {a.vyska:g} m, okruh {R / 1000:g} km)'.replace('  ', ' '))
     P._zdroj(ax, 'Podklad ZTM, DMR 5G a DMP 1G ČÚZK; vlastní výpočet')
+    res['frame'] = viewpoints.pixel_box(fig, ax, dpi=150)       # where the axes lie in the PNG (viewpoints are stamped on later)
+    json.dump(res, open(os.path.join(a.out, 'viditelnost.json'), 'w'), ensure_ascii=False, indent=1)
     fig.savefig(os.path.join(a.out, 'viditelnost.png'), dpi=150, bbox_inches='tight')
     print(json.dumps(res, ensure_ascii=False, indent=1))
 

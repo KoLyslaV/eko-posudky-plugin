@@ -49,6 +49,7 @@ SK = "https://slovník.gov.cz/datový/sbírka/pojem/"
 ELI = "https://opendata.eselpoint.gov.cz/esel-esb/eli/cz/sb/"
 UA = "Mozilla/5.0 (X11; Linux x86_64; compatible; eko-posudky-plugin)"   # some state servers (ČÚZK geoportal) answer only browser-like agents
 MIN_QUOTE = 25
+MIN_SHORT_QUOTE = 8        # a quote shorter than MIN_QUOTE proves something only when it occurs exactly once in the stored text (e.g. the date in a decree heading)
 # acts every assessment may cite (fetched together by `law <case> --standard`; collect does it too)
 STANDARD = ["114/1992", "395/1992", "189/2013", "289/1995", "283/2021"]
 
@@ -496,10 +497,13 @@ def check_evidence(case: Path, cfg: dict) -> tuple:
             problems.append(f"verified '{vid}': '{e['id']}' has no text copy to look the quote up in")
             continue
         q = str(v["quote"])
-        if len(fold(q)) < MIN_QUOTE:
-            problems.append(f"verified '{vid}': the quote is too short to prove anything (at least {MIN_QUOTE} characters)")
-        elif fold(q) not in fold(text):
+        fq, ftext = fold(q), fold(text)
+        if len(fq) < MIN_SHORT_QUOTE:
+            problems.append(f"verified '{vid}': the quote is too short to prove anything (at least {MIN_SHORT_QUOTE} characters, and {MIN_QUOTE} unless it occurs once in the stored text)")
+        elif fq not in ftext:
             problems.append(f"verified '{vid}': the quote was not found in '{e['id']}' – copy it verbatim from the stored text (eko.py find)")
+        elif len(fq) < MIN_QUOTE and ftext.count(fq) != 1:
+            problems.append(f"verified '{vid}': a quote under {MIN_QUOTE} characters has to occur exactly once in the stored text, '{e['id']}' has it {ftext.count(fq)} times – quote a longer passage")
         if e.get("kind") == "law":
             age = datetime.now(timezone.utc) - datetime.fromisoformat(e["retrieved_at"].replace("Z", "+00:00"))
             if age > TTL:
