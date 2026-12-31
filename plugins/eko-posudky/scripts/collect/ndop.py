@@ -133,7 +133,8 @@ def query(page, ku_list, od, checks=()):
         if len(td) >= 5:
             parts = [x.strip() for x in raw[4].split('\n') if x.strip()]
             td[4] = (parts[0] + '|' + ' '.join(parts[1:])) if parts else '|'
-        if len(td) >= 9 and td[1].isdigit():
+        if len(td) >= 9 and re.match(r'\d+', td[1]):
+            td[1] = re.match(r'\d+', td[1]).group(0)           # buňka ID má někdy příponu („64284128 3“); bez toho by se záznam ztratil
             rows.append(td)
     return total, rows
 
