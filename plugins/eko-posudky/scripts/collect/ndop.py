@@ -5,9 +5,10 @@ Spouští se přes `eko.py ndop <případ>`; sama o sobě:
   python3 ndop.py --ku "Název k. ú." [--ku "Jiné k. ú."] --od 2016 --out inputs/occurrence --profile ~/.eko-posudky/ndop-profile [--login]
 
 Přihlášení (uživatelské jméno a heslo ISOP skript NIKDY nepřijímá, neukládá ani nevypisuje):
-  jednou `--login`: otevře se okno prohlížeče, uživatel se do ISOP přihlásí sám (zaškrtnout „Trvale přihlásit“);
-  přihlášení zůstane v samostatném profilu prohlížeče (--profile). Další běhy jsou bez okna.
-Bez přihlášení skript skončí s kódem 4 a posudek jde dál bez exportu (viz workflow.md).
+  při každém stažení se otevře okno prohlížeče a uživatel se do ISOP přihlásí sám (zaškrtnout „Trvale přihlásit“);
+  platné přihlášení z profilu (--profile) by přihlašovací stránka měla sama přesměrovat zpět (neověřeno). Bez okna skript nikdy neběží:
+  běh bez okna po přihlášení skončil přesměrováním na přihlašovací stránku.
+Nepřihlásí-li se uživatel do 5 minut nebo okno zavře, skript skončí s kódem 4 a posudek jde dál bez exportu (viz workflow.md).
 
 Výstup do --out:
   ndop_vse.csv        všechny pozitivní nálezy (ID, druh, lokalizace, datum, autor, kategorie)
@@ -65,19 +66,15 @@ def logged_in(page):
     return 'Nepřihlášený' not in page.inner_text('body')
 
 
-def sso_refresh(page):
-    """Přihlašovací stránka ISOP s platným přihlášením (cookie login.nature.cz) uživatele rovnou přesměruje zpět do portálu
-    a vydá novou relaci portálu; bez toho by uložená relace portálu mohla být na serveru už neplatná."""
-    _goto(page, LOGIN_URL)
-    page.wait_for_timeout(6000)
-    return 'login.nature.cz' not in page.url and logged_in(page)
-
-
 def accept_license(page):
     _goto(page, 'https://portal23.nature.cz/nd/find.php')
     if page.locator('#searchButton').count():           # licenční ujednání
         page.locator('#searchButton').click()
         page.wait_for_timeout(5000)
+
+
+class LoginNeeded(RuntimeError):
+    pass
 
 
 def login_interactive(page, wait_s=300):
@@ -90,13 +87,9 @@ def login_interactive(page, wait_s=300):
             if 'login.nature.cz' not in page.url:
                 break
         except Exception:
-            raise RuntimeError('Okno prohlížeče bylo zavřeno před přihlášením')
+            raise LoginNeeded('okno prohlížeče bylo zavřeno před přihlášením')
     if not logged_in(page):
-        raise RuntimeError('Přihlášení do ISOP se nezdařilo nebo vypršel čas')
-
-
-class LoginNeeded(RuntimeError):
-    pass
+        raise LoginNeeded('nejsem přihlášena do ISOP (čas na přihlášení vypršel)')
 
 
 def query(page, ku_list, od, checks=()):
@@ -206,7 +199,7 @@ def main():
     ap.add_argument('--out', default='vystup_ndop')
     ap.add_argument('--profile', default=os.path.join(os.path.expanduser('~'), '.eko-posudky', 'ndop-profile'),
                     help='samostatný profil prohlížeče, kde zůstává přihlášení do ISOP')
-    ap.add_argument('--login', action='store_true', help='otevřít okno a nechat uživatele přihlásit se (jednou)')
+    ap.add_argument('--login', action='store_true', help='ponecháno kvůli starším příkazům: okno se otevírá při každém běhu')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     os.makedirs(a.profile, exist_ok=True)
@@ -215,27 +208,21 @@ def main():
     except ImportError:
         sys.exit('Chybí balíček playwright (python -m pip install playwright); přes eko.py ndop se doinstaluje sám.')
     with sync_playwright() as pw:
-        ctx = launch(pw, a.profile, headless=not a.login)
+        ctx = launch(pw, a.profile, headless=False)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         _routes(page)
         state = a.profile.rstrip('/\\') + '-session.json'
         n = restore_session(ctx, state)
         print('NDOP: obnoveno cookies z předchozího přihlášení: %d' % n, flush=True)
         try:
-            if a.login:
-                login_interactive(page)
-            elif not logged_in(page) and not sso_refresh(page):
-                try:                                        # jen názvy domén a počty, nikdy hodnoty cookies
-                    from collections import Counter
-                    print('NDOP: diagnostika – adresa %s, cookies podle domén: %s' % (page.url.split('?')[0], dict(Counter(c['domain'] for c in ctx.cookies()))))
-                except Exception:
-                    pass
-                ctx.close()
-                print('NDOP: nejsem přihlášena do ISOP. Spusťte jednou `eko.py ndop <případ> --login` a přihlaste se v okně, '
-                      'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.')
-                sys.exit(4)
+            login_interactive(page)                         # platné přihlášení ISOP stránka sama přesměruje zpět; jinak čeká na uživatele
             accept_license(page)
             save_session(ctx, state)
+        except LoginNeeded as e:
+            ctx.close()
+            print('NDOP: %s. Spusťte `eko.py ndop <případ>` znovu a přihlaste se v okně, '
+                  'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.' % e)
+            sys.exit(4)
         except RuntimeError as e:
             ctx.close()
             print('NDOP:', e)

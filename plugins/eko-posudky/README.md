@@ -20,7 +20,7 @@ Z jednoho případu může vzniknout více dokumentů najednou (například biol
 
 - **Povinně:** popis záměru (projektová dokumentace nebo výkres) a parcely (katastrální území a čísla parcel).
 - **Pokud existují:** výzva orgánu ochrany přírody, fotografie z terénu, terénní poznámky (data návštěv, nálezy druhů),
-  export z NDOP (nebo jen přihlášení do ISOP – plugin si export stáhne sám přes `eko.py ndop`, heslo ale nikdy nevidí), půdorys nebo obrys stavby, dřívější verze posudku, export z jiného nástroje (například ATI Fusion).
+  export z NDOP (nebo jen přihlášení do ISOP – plugin si export stáhne sám přes `eko.py ndop`: otevře se okno a vy se při každém stažení přihlásíte sami, heslo plugin nikdy nevidí), půdorys nebo obrys stavby, dřívější verze posudku, export z jiného nástroje (například ATI Fusion).
 - **Údaje o zpracovateli** (jméno, kvalifikace, kontakt): plugin se zeptá jednou a uloží je na vašem počítači.
 
 Čím víc terénních dat, tím konkrétnější závěry. Co chybí, plugin nedomýšlí, ale zapíše do seznamu k ověření.

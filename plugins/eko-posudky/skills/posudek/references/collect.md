@@ -52,10 +52,10 @@ Read `podklady.md` and `chranene_zajmy.md`: they show what the data say about pr
 The plugin downloads the NDOP export itself when the user has an ISOP account: `EKO ndop <case>` (or `collect --ndop`). Cadastral areas come from the parcels; add neighbours with `--ku "Název k. ú."`.
 The query by cadastral area, not by polygon, is the reference.
 
-- **Sign-in.** The user signs in once: `EKO ndop <case> --login` opens a browser window and they type their ISOP name and password there (tick "Trvale přihlásit"). The sign-in lives in the separate browser profile
+- **Sign-in.** The user signs in in the browser window at every download: `EKO ndop <case>` opens a window and they type their ISOP name and password there (tick "Trvale přihlásit"); the download then continues in the same run. A run without the window is not part of the procedure: after a sign-in it was sent back to the login page. The sign-in is kept in the separate browser profile
   `~/.eko-posudky/ndop-profile` and the cookie file `~/.eko-posudky/ndop-profile-session.json`, which is as sensitive as a password: never copy it into a case, log or git, and delete it to sign out.
   Invariant 9 applies: no password in the chat, none written down.
-- **Exit codes.** 4 = not signed in, 5 = portal unreachable; any other failure (for example a changed portal layout) is handled the same way. None stops the assessment: tell the user what is missing, continue with `--gbif` or mark occurrence data `[OVĚŘIT]`, and use any export file the user supplies
+- **Exit codes.** 4 = not signed in (window closed or the 5 minutes ran out), 5 = portal unreachable; any other failure (for example a changed portal layout) is handled the same way. None stops the assessment: tell the user what is missing, continue with `--gbif` or mark occurrence data `[OVĚŘIT]`, and use any export file the user supplies
   (portal: Filtr nálezových dat → export; put the CSV into `inputs/occurrence/`).
 - **What the export holds** depends on the account (public access hides specially protected species and higher Red-List categories; full access needs a contract with AOPK ČR): say which level was used, or that it is unknown.
   Licence CC BY-SA 4.0: cite "NDOP, AOPK ČR, dotaz <date of the query>".

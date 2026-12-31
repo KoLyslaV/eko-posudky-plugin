@@ -135,7 +135,7 @@ sources:
     live: true
     where:
     - pc
-  human: Needs the user's ISOP sign-in once (kind 2); full records of specially protected species need an AOPK contract.
+  human: Needs the user's ISOP sign-in in a browser window at every download (kind 2); full records of specially protected species need an AOPK contract.
 - id: zoning-plan
   need: Zoning plan of the municipality (zone of the plot, ÚSES, biocentres, regulations)
   used_in:
