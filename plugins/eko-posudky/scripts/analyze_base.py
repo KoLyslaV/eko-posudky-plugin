@@ -39,6 +39,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
 import contradictions  # noqa: E402
+import viewpoints  # noqa: E402
 
 DIRS = {"S": "sever", "SV": "severovýchod", "V": "východ", "JV": "jihovýchod", "J": "jih", "JZ": "jihozápad",
         "Z": "západ", "SZ": "severozápad", "–": "na ploše", "-": "na ploše", None: "na ploše"}
@@ -237,6 +238,7 @@ def main(case: Path):
 
     # ---- biotopes (AOPK habitat mapping) -----------------------------------------------------------------------
     rows, seen, bio_site, natural = [], set(), [], []
+    seg_row = {}
     biotopy = [dict(b_) for b_ in (geo.get("biotopy") or [])]
     if prox:        # distances in the table are measured from the real footprint (same reference as proximity.json)
         near_fp = {}
@@ -255,9 +257,19 @@ def main(case: Path):
         if key in seen or s["_vzdalenost_m"] > cfg.get("biotopes_max_dist_m", 150) or (not natural_ and s["_vzdalenost_m"] > 0):
             continue    # table: natural biotopes within the limit + whatever lies on the plot (anthropogenic X-codes elsewhere omitted)
         seen.add(key)
-        rows.append([s["BIOTOP_SEZ"], s["BIOTOP_NAZEV"], s["SEGMENT_ID"], s.get("HABIT_SEZ") or "–",
-                     fd(s["_vzdalenost_m"], s["_smer"]) + (f' ({s["_podil_pct"]} % plochy)' if s.get("_podil_pct") else ""),
-                     (s.get("DEGRADACE") or "–").replace("; ", ", ").rstrip(", "), s.get("DATUM_MAPOVANI")])
+        degr = (s.get("DEGRADACE") or "–").replace("; ", ", ").rstrip(", ")
+        row = seg_row.get((s["SEGMENT_ID"], s["BIOTOP_SEZ"]))
+        if row:      # AOPK gives a segment of two biotopes as two records with the same code string (e.g. "X12B (50), T3.4D (50)") and the share of the
+            #          plot is that of the whole segment: one row, both names, so the share is not read twice (as 2 x 46 %)
+            if s["BIOTOP_NAZEV"] not in row[1].split("; "):
+                row[1] += "; " + s["BIOTOP_NAZEV"]
+            if degr != "–" and degr not in row[5].split("; "):
+                row[5] = degr if row[5] == "–" else row[5] + "; " + degr
+        else:
+            row = [s["BIOTOP_SEZ"], s["BIOTOP_NAZEV"], s["SEGMENT_ID"], s.get("HABIT_SEZ") or "–",
+                   fd(s["_vzdalenost_m"], s["_smer"]) + (f' ({s["_podil_pct"]} % plochy)' if s.get("_podil_pct") else ""), degr, s.get("DATUM_MAPOVANI")]
+            seg_row[(s["SEGMENT_ID"], s["BIOTOP_SEZ"])] = row
+            rows.append(row)
         if s["_vzdalenost_m"] == 0:
             bio_site.append({"segment": s["SEGMENT_ID"], "code": s["BIOTOP_SEZ"], "name": s["BIOTOP_NAZEV"], "podil": s.get("_podil_pct")})
         if NATURAL_BIOTOPE.match(s["BIOTOP_SEZ"]):
@@ -336,7 +348,23 @@ def main(case: Path):
         dst = figdir / (key + src.suffix)
         shutil.copy(src, dst)
         figs[key] = {"file": str(dst.relative_to(case)), "caption": caption, "source": source}
+        stamp_viewpoints(key, dst, figs[key])
     G_, K_, P_ = inp / "geodata", inp / "kultura", inp / "photos"
+    vpoints = viewpoints.load_points(case)
+
+    def stamp_viewpoints(key, dst, entry):
+        """P1, P2, ... of the landscape-character document go onto the maps that record their frame (kultura, viditelnost); a copy, not the original."""
+        if not vpoints or key not in ("kultura", "viditelnost"):
+            return
+        meta = (read_json(inp / "maps" / "mapy.json") or {}).get("frames", {}).get(key) if key == "kultura" else (read_json(K_ / "viditelnost.json") or {}).get("frame")
+        if not meta:
+            gaps.append(f"viewpoints are not drawn in the map '{key}': the map was made by an older version without its frame (run `eko.py collect` again)")
+            return
+        drawn, outside = viewpoints.overlay(dst, meta, vpoints)
+        if drawn:
+            entry["caption"] += f" {', '.join(drawn)} označují pohledová stanoviště."
+        if outside:
+            gaps.append(f"viewpoints {', '.join(outside)} lie outside the map '{key}' (the map shows a smaller area): they are not drawn there")
     nm = cfg.get("zamer", {}).get("nazev", "zájmové území")
     fig("lokalizace", G_ / "mapa_lokalizace.png", f"Lokalizace zájmového území ({nm})", f"podklad ČÚZK, vlastní zpracování {today}")
     fig("ortofoto", G_ / "mapa_ortofoto.png", "Zájmové území na ortofotomapě", "ortofoto ČÚZK")
@@ -525,7 +553,7 @@ def kr_features(case, cfg, geo, kp, vis, prox, facts, snip, gaps):
     Also writes work/kr_candidates.md: every candidate the data offers, so the author can pick and rate.
     """
     work = case / "work"
-    cands = []   # (ref, label, dist, dir)
+    cands, cand_xy = [], {}   # cands: (ref, label, dist, dir); cand_xy: ref -> S-JTSK point of the nearest feature (only ZABAGED features have one)
     for i, z in enumerate(facts.get("vzchu", [])):
         cands.append((f"vzchu:{i}", z["nazev"], z["dist_m"], z["dir"]))
     for i, z in enumerate(facts.get("mzchu", [])[:8]):
@@ -550,7 +578,9 @@ def kr_features(case, cfg, geo, kp, vis, prox, facts, snip, gaps):
                 if sig in seen_c:
                     continue
                 seen_c.add(sig)
-                extra = ", ".join(str(n[k_]) for k_ in n if k_ not in ("dist_m", "dir"))
+                extra = ", ".join(str(n[k_]) for k_ in n if k_ not in ("dist_m", "dir", "x", "y"))
+                if n.get("x") is not None:
+                    cand_xy[f"kp:{key}:{i}"] = (n["x"], n["y"])
                 cands.append((f"kp:{key}:{i}", f'{v["label"]}' + (f" ({extra})" if extra else "") + f" – celkem {v.get('n')} do {kp.get('radius_m')} m", n["dist_m"], n["dir"]))
     lines = ["# Candidate landscape-character features (data offer; the author selects and classifies)\n",
              "| ref | label | distance | direction | visibility relief / vegetation |", "|-|-|-|-|-|"]
@@ -597,7 +627,17 @@ def kr_features(case, cfg, geo, kp, vis, prox, facts, snip, gaps):
     facts["kr_znaky"] = {"n": len(out), "by_rating": {k_: by.get(k_, 0) for k_ in "123456"}, "calc": calc,
                          "max_rating": max((int(spec["rating"][3]) for spec in ratings.values() if str(spec["rating"][3]).isdigit()), default=0),
                          "by_rating_with_measures": dict(Counter(str(spec["with_measures"]) for spec in ratings.values() if "with_measures" in spec))}
-    views = (cfg.get("kr") or {}).get("viewpoints")   # [{id, label, ref: <feature id>, type}]
+    views = (cfg.get("kr") or {}).get("viewpoints")   # [{id, label, ref: <feature id>, type, x, y | lon, lat}]
+    if views:
+        pts = []
+        for vp in views:
+            xy = viewpoints.locate(vp, ratings.get(vp["ref"], {}).get("ref"), cand_xy)
+            if xy:
+                pts.append({"id": vp["id"], "label": vp["label"], "x": xy[0], "y": xy[1]})
+            else:
+                gaps.append(f"viewpoint {vp['id']} is not drawn in the maps: its feature has no point coordinates (only ZABAGED features from `collect` have them; "
+                            "add `x`, `y` in S-JTSK or `lon`, `lat` to the viewpoint in case.yaml)")
+        (work / "viewpoints.json").write_text(json.dumps(pts, ensure_ascii=False, indent=1), encoding="utf-8")
     if views and vis:
         rows = []
         for vp in views:

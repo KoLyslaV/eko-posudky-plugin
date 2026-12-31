@@ -22,6 +22,7 @@ CELL_MARK = re.compile(r"(\|[ \t]*)\[(?:OVĚŘIT|DOPLNIT)[^\]]*\]([ \t]*(?=\|))"
 VARIANTS = ("marked", "clean", "plain")
 SUFFIX = {"marked": "-s-rozpory", "clean": "-bez-rozporu", "plain": "-cisty-text"}
 LABEL = {"marked": "s rozpory a místy k ověření", "clean": "bez rozporů, s místy k ověření", "plain": "čistý text"}
+DRAFT_STATUS = "Pracovní verze k revizi autorizovanou osobou"      # the title-page draft line; `status` in case.yaml is optional and defaults to this
 MISSING = "neuvedeno"        # what an identification cell reads in the plain version when the data were not supplied
 
 

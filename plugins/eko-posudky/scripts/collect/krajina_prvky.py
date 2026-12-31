@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import geodata as G  # noqa: E402
 from shapely.geometry import shape  # noqa: E402
-from shapely.ops import unary_union  # noqa: E402
+from shapely.ops import nearest_points, unary_union  # noqa: E402
 
 BASE = f"{G.CUZK}/ZABAGED_POLOHOPIS/MapServer"
 # key: (layer id, label, attribute fields worth keeping)
@@ -50,7 +50,8 @@ def main(footprint: Path, out: Path, radius: int = 3000):
         keep = []
         for f in fs[:8]:
             a = {k: f["attrs"].get(k) for k in fields if f["attrs"].get(k) not in (None, "")}
-            keep.append({"dist_m": f["vzdalenost"], "dir": f["smer"], **a})
+            p_ = nearest_points(uz, f["geom"])[1]      # the point of the feature nearest to the site: where a viewpoint on it is drawn in the maps
+            keep.append({"dist_m": f["vzdalenost"], "dir": f["smer"], "x": round(p_.x, 1), "y": round(p_.y, 1), **a})
         res[key] = {"label": label, "n": len(fs), "nearest": keep}
         print(f"{key}: {len(fs)} within {radius} m; nearest {keep[0] if keep else '-'}")
     res["radius_m"] = radius

@@ -22,6 +22,8 @@ from matplotlib.patches import Patch, Circle  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geodata as G  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import viewpoints  # noqa: E402
 
 ZB = f"{G.CUZK}/ZABAGED_POLOHOPIS/MapServer"
 BIOTOP_BARVY = {"T": "#b7d98b", "L": "#2f7d4a", "K": "#a8a24a", "M": "#6fb7c9", "V": "#3b8ed0", "R": "#c9b28a",
@@ -97,7 +99,11 @@ def _legend(ax, items):
     ax.legend(handles=items, loc="lower left", fontsize=7, framealpha=0.9)
 
 
+FRAMES = {}      # map name -> where its axes lie in the PNG (for stamping viewpoints later, see viewpoints.py)
+
+
 def _save(fig, out):
+    FRAMES[os.path.splitext(os.path.basename(out))[0]] = viewpoints.pixel_box(fig, fig.axes[0])
     fig.savefig(out, bbox_inches="tight")
     plt.close(fig)
 
@@ -260,7 +266,7 @@ def main():
     if "kultura" in sady:
         mapa_kultura(uzemi, a.okruh, o("kultura"), zd)
     with open(os.path.join(a.out, "mapy.json"), "w", encoding="utf-8") as fh:
-        json.dump({"sady": sady, "okruh": a.okruh, "zdroj": zd}, fh, ensure_ascii=False)
+        json.dump({"sady": sady, "okruh": a.okruh, "zdroj": zd, "frames": FRAMES}, fh, ensure_ascii=False)
     print("maps written to", a.out)
 
 

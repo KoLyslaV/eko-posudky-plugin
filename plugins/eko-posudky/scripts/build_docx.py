@@ -376,7 +376,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
 
     doc = Document()
     setup_styles(doc)
-    z, ident = cfg.get("zamer", {}), cfg["zpracovatel"]
+    z, ident = cfg.get("zamer", {}), cfg.get("zpracovatel") or {}
     teren = cfg.get("teren") or {}
 
     def need(val, what):
@@ -412,7 +412,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     today = datetime.date.today()
     para(dcfg.get("date") or f"{mesice[today.month - 1]} {today.year}", size=9, after=2)
     para("", after=30)
-    status = para(dcfg["status"], size=9, after=2)
+    status = para(dcfg.get("status") or versions.DRAFT_STATUS, size=9, after=2)
     for r in status.runs:
         if variant != "plain":      # the draft notice stays in every version; only the highlight (a mark for the biologist) goes
             r.font.highlight_color = WD_COLOR_INDEX.YELLOW
@@ -421,12 +421,16 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     # ---- identification
     doc.add_heading("Identifikační údaje", 1).paragraph_format.page_break_before = False
     for label, val in (dcfg.get("ident") or (("Objednatel", need(z.get("objednatel"), "objednatele")), ("Projektant", need(z.get("projektant"), "projektanta")), ("Investor", need(z.get("investor"), "investora")),
-                       ("Zpracovatel", f'{ident["jmeno"]}, {ident["adresa"]}, IČO {ident["ico"]}'))):
+                       ("Zpracovatel", ", ".join(x for x in (str(ident.get("jmeno") or "").strip(), str(ident.get("adresa") or "").strip(),
+                                                              f'IČO {str(ident.get("ico")).strip()}' if str(ident.get("ico") or "").strip() else "") if x)
+                        or need("", "zpracovatele")))):      # empty profile fields are left out (no ", , IČO"); with all three empty the row is a mark
         p = para("", after=2)
         add_runs(p, f"**{label}:** {versions.apply_variant(str(val), variant)}")
     para("", after=4)
-    p = para("", after=6)
-    add_runs(p, f'**Autorizace:** {ident["autorizace"]}.')
+    if not dcfg.get("ident"):      # a custom `ident:` list in case.yaml is printed as written (it may hold its own "Autorizace" row, or none)
+        p = para("", after=6)
+        autor = str(ident.get("autorizace") or "").strip().rstrip(".")
+        add_runs(p, f'**Autorizace:** {autor or need("", "autorizaci (číslo a obor)")}' + ("." if autor else ""))
     page_break(doc)
 
     # ---- contents
@@ -445,7 +449,8 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     page_break(doc)
     doc.add_heading("Údaje o zpracovateli", 1)
     para("Řešitelský kolektiv:", after=2)
-    para(ident["jmeno"], bold=True, after=2)
+    if str(ident.get("jmeno") or "").strip():
+        para(ident["jmeno"], bold=True, after=2)
     for line in dcfg.get("authors") or [f'Terénní šetření a fotodokumentace: {need(teren.get("person"), "jméno")}, {need(teren.get("date"), "datum návštěvy")}']:
         para(versions.apply_variant(str(line), variant), after=2)
     if variant != "plain":      # a note about how the draft came about belongs in the working versions, not in the text handed over
