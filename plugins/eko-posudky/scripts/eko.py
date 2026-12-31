@@ -159,13 +159,13 @@ def new_case(argv):
 
 def ndop(argv, quiet=False):
     """Download the NDOP export with the user's own ISOP login (browser profile kept in ~/.eko-posudky/ndop-profile).
-    Exit codes: 0 ok, 4 not signed in (run once with --login), 5 portal problem. Never fatal for the assessment."""
+    Exit codes: 0 ok, 4 not signed in (window closed or time ran out), 5 portal problem. Never fatal for the assessment."""
     import argparse
     ap = argparse.ArgumentParser(prog="eko.py ndop")
     ap.add_argument("case")
     ap.add_argument("--ku", action="append", help="cadastral area exactly as NDOP names it (default: those of the parcels in data.json)")
     ap.add_argument("--od", type=int, default=__import__("datetime").date.today().year - 10)
-    ap.add_argument("--login", action="store_true", help="open a browser window once and sign in to ISOP yourself")
+    ap.add_argument("--login", action="store_true", help="accepted for older commands; the window always opens and the user signs in to ISOP there")
     a = ap.parse_args(argv)
     case = Path(a.case)
     kus = a.ku
@@ -195,13 +195,11 @@ def ndop(argv, quiet=False):
             print("[eko] ndop: playwright could not be installed; put an NDOP export into inputs/occurrence/ instead")
             return 5
     args = [x for k in kus for x in ("--ku", k)] + ["--od", a.od, "--out", case / "inputs" / "occurrence", "--profile", HOME / "ndop-profile"]
-    if a.login:
-        args.append("--login")
     rc = run_script("collect/ndop.py", *args)
     if rc == 0:
         print("[eko] ndop: export written to inputs/occurrence/ (ndop_vse.csv, ndop_vyznamne.csv, ndop.md); cite NDOP, AOPK ČR with the query date (CC BY-SA 4.0)")
     elif rc == 4:
-        print("[eko] ndop: not signed in. Ask the user to run once:  eko.py ndop <case> --login  and sign in in the window "
+        print("[eko] ndop: not signed in (the window was closed or the time ran out). To try again run  eko.py ndop <case>  and sign in in the window "
               "(the plugin never sees the password). Meanwhile continue without NDOP: use --gbif or mark occurrence data [OVĚŘIT].")
     else:
         print(f"[eko] ndop: failed (exit code {rc}); the assessment can continue without it ([OVĚŘIT] for occurrence data)")
@@ -219,7 +217,7 @@ def collect(argv):
     ap.add_argument("--vis-okruh", type=int, help="radius of the visibility analysis in m (default: --okruh, 3000 with --krajina)")
     ap.add_argument("--krajina", action="store_true", help="also relief and ZABAGED features within 3 km (landscape-character documents)")
     ap.add_argument("--gbif", action="store_true", help="download GBIF records within 1.5 km into inputs/occurrence/gbif.csv (no NDOP account)")
-    ap.add_argument("--ndop", action="store_true", help="also try the NDOP export with the user's saved ISOP sign-in (never blocks collect)")
+    ap.add_argument("--ndop", action="store_true", help="also download the NDOP export: opens a browser window where the user signs in to ISOP (never blocks collect)")
     ap.add_argument("--nazev", default="")
     a = ap.parse_args(argv)
     case = Path(a.case)

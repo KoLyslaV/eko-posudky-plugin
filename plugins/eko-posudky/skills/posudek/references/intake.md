@@ -23,7 +23,7 @@ user's files), never inside the plugin. Inputs are read in place; copy into `inp
 - no PD → dimensions, route, outfall, fencing, lighting, felling are `[OVĚŘIT: PD]`, never guessed;
 - no field notes or visits → no species is a finding; say so in chapters B.4 and C and make the survey a measure;
 - no web tools (WebSearch/WebFetch) → legal text and Red-List categories you cannot open stay `[OVĚŘIT]` and are listed for the biologist;
-- no NDOP export → `EKO ndop <case>`; exit 4 means not signed in: tell the user to run `EKO ndop <case> --login` once and sign in in the window; otherwise use `--gbif` or `[OVĚŘIT]` (details in `collect.md`);
+- no NDOP export → `EKO ndop <case>`; a browser window opens and the user signs in there at every download (tell them before you run it); exit 4 means they did not (window closed or time ran out): offer to run `EKO ndop <case>` again; otherwise use `--gbif` or `[OVĚŘIT]` (details in `collect.md`);
 - no LibreOffice → DOCX without PDF and without table-of-contents page numbers.
 
 **What to extract.** Read every input file well enough to take out (a file you cannot read, such as audio, a DWG or a scan without text, goes to `known_gaps` with its name; never report it as read or infer content from its name): what is built, demolished or felled (objects, dimensions, heights, areas, parcels, roads, utilities, terrain works,
