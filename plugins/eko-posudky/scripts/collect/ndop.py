@@ -133,7 +133,8 @@ def query(page, ku_list, od, checks=()):
         if len(td) >= 5:
             parts = [x.strip() for x in raw[4].split('\n') if x.strip()]
             td[4] = (parts[0] + '|' + ' '.join(parts[1:])) if parts else '|'
-        if len(td) >= 9 and td[1].isdigit():
+        if len(td) >= 9 and re.match(r'\d+', td[1]):
+            td[1] = re.match(r'\d+', td[1]).group(0)           # buňka ID má někdy příponu („64284128 3“); bez toho by se záznam ztratil
             rows.append(td)
     return total, rows
 
@@ -153,6 +154,28 @@ def parse(td):
     latin, _, cesky = td[4].partition('|')
     return {'id': td[1], 'latin': latin.strip(), 'cesky': cesky.strip(), 'lokalizace': td[5], 'od': td[6],
             'do': td[7], 'autor': td[8]}
+
+
+def restore_session(ctx, path):
+    """Cookies bez data vypršení (session cookies) Chromium po zavření prohlížeče zahodí, proto se přihlášení ukládá zvlášť."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            cookies = json.load(f).get('cookies', [])
+        if cookies:
+            ctx.add_cookies(cookies)
+        return len(cookies)
+    except (OSError, ValueError) as e:
+        print('NDOP: uložené přihlášení nelze načíst (%s)' % type(e).__name__)
+        return 0
+
+
+def save_session(ctx, path):
+    """Uloží cookies přihlášení pro příští běh; soubor je stejně citlivý jako heslo k relaci – jen pro uživatele, nikdy do gitu ani do logu."""
+    try:
+        ctx.storage_state(path=path)
+        os.chmod(path, 0o600)
+    except Exception:
+        pass
 
 
 def launch(pw, profile, headless=True):
