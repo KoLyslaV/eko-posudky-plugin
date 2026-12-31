@@ -30,6 +30,24 @@ import sources as src  # noqa: E402
 import versions as vs  # noqa: E402
 
 COMPETITOR = r"(?i)\bATI\W*FUSION\w*|\bFusion\w*|AQUA\W*TERRA\w*|aquaterra\w*|(?-i:\bATI\b)"
+
+
+def _package_text(path: Path) -> str:
+    """All text of a DOCX package (body, tables, headers, footers, notes, properties); runs are joined so a name split by formatting is still found."""
+    out = []
+    with zipfile.ZipFile(path) as zf:
+        for name in zf.namelist():
+            if re.match(r"word/[^/]+\.xml$|docProps/.*\.xml$", name):
+                out.append(re.sub(r"<[^>]+>", "", zf.read(name).decode("utf-8", "ignore").replace("</w:p>", "\n")))
+    return "\n".join(out)
+
+
+def _competitor_hits(text: str) -> list:
+    """Underscores, soft hyphens and zero-width characters are removed first: `ATI_Fusion` must not slip past the pattern."""
+    text = re.sub(r"[\u200b-\u200f\u2060\ufeff\u00ad]", "", text).replace("_", " ")
+    return re.findall(COMPETITOR, text)
+
+
 INLINE_CONTRADICTIONS = True    # set to False to stop requiring an inline [OVĚŘIT: rozpor …] for every `contradictions` entry (invariant 2)
 DRAFT_MARKER = "k revizi autorizovanou osobou"      # the draft wording is a constant of the plugin, not a value taken from case.yaml
 
@@ -85,7 +103,11 @@ def main(case: Path, doc_id: str | None = None) -> int:
             if re.match(r"word/(footnotes|endnotes|comments|header\d*|footer\d*)\.xml$|docProps/.*\.xml$|word/_rels/.*\.rels$", name):
                 raw = zf.read(name).decode("utf-8", "ignore")
                 everything.append(re.sub(r"<[^>]+>", " ", raw) if name.endswith(".xml") else raw)
-    hit = re.findall(COMPETITOR, "\n".join(everything))
+    # the other documents built from this case are scanned too: the version without marks, the two lists
+    for other in [cx.variant_name(doc_id, v) for v in vs.SUFFIX if v != "marked"] + ["rozpory.docx", "overeni.docx"]:
+        if (case / "out" / other).exists():
+            everything.append(_package_text(case / "out" / other))
+    hit = _competitor_hits("\n".join(everything))
     if hit:
         fails.append(f"the document names the competitor tool ({len(hit)}x, e.g. '{hit[0]}'): remove it and re-establish the data from a primary source or mark [OVĚŘIT]")
     # 3. unresolved placeholders

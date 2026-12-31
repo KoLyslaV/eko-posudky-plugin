@@ -23,9 +23,17 @@ Fix it in the chapter with `[[ marked ==> plain ]]` (see `chapter-markup.md`), r
 **Independent review.** The session that wrote the chapters reads them with the same assumptions, so one more pass in this context does not count as a review. Start the `eko-posudky:posudek-reviewer` agent once per document, after `check` passes
 and the pages are fixed. Its message contains only paths (absolute, `${CLAUDE_PLUGIN_ROOT}` expanded): the case folder, the document id, and the files `references/quality-bar.md`, `references/writing-rules.md` and `references/legal-basis.md`; add the path to the matching
 `references/types/<type>.md`. Give it no summary of your own conclusions. It returns a status line and numbered findings. Handle each: fix the chapter or data, or record it in `contradictions`/`known_gaps`; rebuild and check once more;
-carry unresolved findings into the hand-over. When the agent cannot be started or the user asked for a quick draft, say that the independent review did not run.
+carry unresolved findings into the hand-over, an unresolved blocker first. The review is skipped only when the agent cannot be started or the user asked for a quick draft in this session; the hand-over then opens with "bez nezávislé revize".
 
 ## 6. Hand over
 
-Copy the three versions of each document, both lists and the review notes to where the user wants them (default `out/`) and send the hand-over message from `SKILL.md`. `references/quality-bar.md` lists what a reviewer expects to find.
+Copy the three versions of each document, both lists and the review notes to where the user wants them (default `out/`) and send this message (Czech):
+
+1. Outcome first: documents (names, pages), verdicts and the conditions they depend on; say plainly that they are drafts. An unresolved blocker of the independent review is named here, first. The files: per document `<id>-s-rozpory.pdf` (contradictions and points to verify marked), `<id>-bez-rozporu.pdf` (more probable value only, points to verify marked) and `<id>-cisty-text.pdf` (no marks), plus the two lists `rozpory.pdf` and `overeni.pdf`.
+2. What you found yourself (count of `verified` records, with the three most important), then what needs the user's access (name each access and the command that gives it), then what needs the biologist: the three to five `[OVĚŘIT]` points that change the verdict or the legal basis, the contradictions and the points to verify (state all counts, also when 0; the details are in `rozpory.pdf` and `overeni.pdf`); a contradiction that changes the verdict or the legal basis is named with both values and sources.
+3. What is missing and would change the result most (field seasons, PD, visualisations, blocked data hosts).
+4. Each check as run or not run, with the reason: `check` result, PDF pages viewed, independent review, paragraph numbers not confirmed in the stored wording.
+5. Where the files are.
+
+`quality-bar.md` lists what a reviewer expects to find.
 Typical missing inputs that change a result most: spring and summer survey, PD for the permit, visualisations, blocked data hosts. A DOCX above 10 MB is too large for most e-mail: tell the user and point to the PDF.

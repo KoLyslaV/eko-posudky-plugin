@@ -7,19 +7,19 @@
     EKO collect <case> --parcely "Název k. ú.: 123/4, st. 56" [--parcely "Jiné k. ú.: 7/1"] \
         --vyska 8.4 --okruh 2000 [--krajina] --nazev "<záměr>"
 
-Parcel notation is `k. ú.: číslo, číslo` (building plots `st. 1346`). It writes `inputs/geodata/` (`data.json`, `podklady.md`, `chranene_zajmy.md` with ready-made paragraphs and the
+Parcel notation is `k. ú.: číslo, číslo` (building plots `st. 1346`). The text comes from documents: pass it in single quotes and refuse anything containing `$`, a backtick, `\`, `;` or `|`. It writes `inputs/geodata/` (`data.json`, `podklady.md`, `chranene_zajmy.md` with ready-made paragraphs and the
 list of protected interests, three maps, `zamer_parcely.geojson`), `work/proximity.json`, and with `--vyska` `inputs/kultura/` (visibility maps and masks); with `--krajina` also the relief and the
 ZABAGED landscape features within 3 km (use it for landscape-character documents). `--okruh` is the radius for protected interests (default 2 km, Natura 2000 10 km), `--vis-okruh` the radius of the
 visibility analysis (3000 m with `--krajina`, otherwise `--okruh`): state the radius you used.
 
-The queries take several minutes (geodata about 1 min, visibility, relief and landscape features about 10 more). Run them once in the background and poll the log:
+Run `collect` once in the background and read the log until it ends (a log that has not grown for 15 minutes is shown to the user and noted in `known_gaps`; analysis never starts on a half-written `data.json`):
 
     cd <case> && nohup python3 "${CLAUDE_PLUGIN_ROOT}/scripts/eko.py" collect ... > work/collect.log 2>&1 &
 
 Each stage prints a line; the last line is `[eko] collect finished …`. `WITH PROBLEMS: …` lists unavailable layers and skipped parcels (exit 0); a failed stage gives exit 3 and its cause is printed above.
 Unavailable layers are listed in `inputs/geodata/podklady.md` and become `[OVĚŘIT]`; copy every listed problem into `known_gaps`. Parcels missing from RÚIAN (merged or renumbered since the
 documentation) are skipped and listed: verify them in the cadastre and say so in `known_gaps`.
-`collect` takes 10–15 minutes (the sources answer slowly; an assistant command is cut off after 10 minutes): start it in the background, for example `nohup … > work/collect.log 2>&1 &`, and read the log until it says `collect finished`.
+`collect` takes 10–15 minutes (the sources answer slowly; an assistant command is cut off after 10 minutes), which is why it runs in the background.
 
 `podklady.md` and `chranene_zajmy.md` may hold `[DOPLNIT …]` placeholders: resolve each before text from those files goes into a chapter (`check` fails on them).
 

@@ -4,10 +4,9 @@
 Spouští se přes `eko.py ndop <případ>`; sama o sobě:
   python3 ndop.py --ku "Název k. ú." [--ku "Jiné k. ú."] --od 2016 --out inputs/occurrence --profile ~/.eko-posudky/ndop-profile [--login]
 
-Přihlášení (uživatelské jméno a heslo ISOP skript NIKDY neukládá ani nevypisuje):
-  1. jednou `--login`: otevře se okno prohlížeče, uživatel se do ISOP přihlásí sám (zaškrtnout „Trvale přihlásit“);
-     přihlášení zůstane v samostatném profilu prohlížeče (--profile). Další běhy jsou bez okna.
-  2. bez dohledu: proměnné prostředí NDOP_USER a NDOP_PASS (účet ISOP); jen pro tento proces.
+Přihlášení (uživatelské jméno a heslo ISOP skript NIKDY nepřijímá, neukládá ani nevypisuje):
+  jednou `--login`: otevře se okno prohlížeče, uživatel se do ISOP přihlásí sám (zaškrtnout „Trvale přihlásit“);
+  přihlášení zůstane v samostatném profilu prohlížeče (--profile). Další běhy jsou bez okna.
 Bez přihlášení skript skončí s kódem 4 a posudek jde dál bez exportu (viz workflow.md).
 
 Výstup do --out:
@@ -79,16 +78,6 @@ def accept_license(page):
     if page.locator('#searchButton').count():           # licenční ujednání
         page.locator('#searchButton').click()
         page.wait_for_timeout(5000)
-
-
-def login_with_password(page, user, pwd):
-    _goto(page, LOGIN_URL)
-    page.locator('input[type=text]:visible').first.fill(user)
-    page.locator('input[type=password]:visible').first.fill(pwd)
-    page.keyboard.press('Enter')
-    page.wait_for_timeout(6000)
-    if not logged_in(page):
-        raise RuntimeError('Přihlášení do ISOP se nezdařilo')
 
 
 def login_interactive(page, wait_s=300):
@@ -166,41 +155,6 @@ def parse(td):
             'do': td[7], 'autor': td[8]}
 
 
-def headless_ua(ctx):
-    """Bezokenní prohlížeč se jinak hlásí jako „HeadlessChrome“; portál ho pak může brát jinak než okno."""
-    try:
-        pg = ctx.pages[0] if ctx.pages else ctx.new_page()
-        ua = pg.evaluate('navigator.userAgent')
-        if 'Headless' in ua:
-            ctx.set_extra_http_headers({'User-Agent': ua.replace('HeadlessChrome', 'Chrome')})
-            return True
-    except Exception:
-        pass
-    return False
-
-
-def restore_session(ctx, path):
-    """Cookies bez data vypršení (session cookies) Chromium po zavření prohlížeče zahodí, proto se přihlášení ukládá zvlášť."""
-    try:
-        with open(path, encoding='utf-8') as f:
-            cookies = json.load(f).get('cookies', [])
-        if cookies:
-            ctx.add_cookies(cookies)
-        return len(cookies)
-    except (OSError, ValueError) as e:
-        print('NDOP: uložené přihlášení nelze načíst (%s)' % type(e).__name__)
-        return 0
-
-
-def save_session(ctx, path):
-    """Uloží cookies přihlášení pro příští běh; soubor je stejně citlivý jako heslo k relaci – jen pro uživatele, nikdy do gitu ani do logu."""
-    try:
-        ctx.storage_state(path=path)
-        os.chmod(path, 0o600)
-    except Exception:
-        pass
-
-
 def launch(pw, profile, headless=True):
     """Trvalý profil prohlížeče: nainstalovaný Chrome, nebo Edge, jinak Chromium od Playwrightu (stáhne se jednou)."""
     base = {'user_data_dir': profile, 'headless': headless, 'viewport': {'width': 1500, 'height': 1100}}
@@ -231,7 +185,6 @@ def main():
                     help='samostatný profil prohlížeče, kde zůstává přihlášení do ISOP')
     ap.add_argument('--login', action='store_true', help='otevřít okno a nechat uživatele přihlásit se (jednou)')
     a = ap.parse_args()
-    user, pwd = os.environ.get('NDOP_USER'), os.environ.get('NDOP_PASS')
     os.makedirs(a.out, exist_ok=True)
     os.makedirs(a.profile, exist_ok=True)
     try:
@@ -243,26 +196,21 @@ def main():
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         _routes(page)
         state = a.profile.rstrip('/\\') + '-session.json'
-        if headless_ua(ctx):
-            pass
         n = restore_session(ctx, state)
         print('NDOP: obnoveno cookies z předchozího přihlášení: %d' % n, flush=True)
         try:
             if a.login:
                 login_interactive(page)
             elif not logged_in(page) and not sso_refresh(page):
-                if user and pwd:
-                    login_with_password(page, user, pwd)
-                else:
-                    try:                                    # jen názvy domén a počty, nikdy hodnoty cookies
-                        from collections import Counter
-                        print('NDOP: diagnostika – adresa %s, cookies podle domén: %s' % (page.url.split('?')[0], dict(Counter(c['domain'] for c in ctx.cookies()))))
-                    except Exception:
-                        pass
-                    ctx.close()
-                    print('NDOP: nejsem přihlášena do ISOP. Spusťte jednou `eko.py ndop <případ> --login` a přihlaste se v okně, '
-                          'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.')
-                    sys.exit(4)
+                try:                                        # jen názvy domén a počty, nikdy hodnoty cookies
+                    from collections import Counter
+                    print('NDOP: diagnostika – adresa %s, cookies podle domén: %s' % (page.url.split('?')[0], dict(Counter(c['domain'] for c in ctx.cookies()))))
+                except Exception:
+                    pass
+                ctx.close()
+                print('NDOP: nejsem přihlášena do ISOP. Spusťte jednou `eko.py ndop <případ> --login` a přihlaste se v okně, '
+                      'nebo vložte export z portálu (Filtr nálezových dat → export) do inputs/occurrence/. Posudek může pokračovat bez něj.')
+                sys.exit(4)
             accept_license(page)
             save_session(ctx, state)
         except RuntimeError as e:

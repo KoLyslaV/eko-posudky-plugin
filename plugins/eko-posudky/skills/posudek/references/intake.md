@@ -26,11 +26,11 @@ user's files), never inside the plugin. Inputs are read in place; copy into `inp
 - no NDOP export → `EKO ndop <case>`; exit 4 means not signed in: tell the user to run `EKO ndop <case> --login` once and sign in in the window; otherwise use `--gbif` or `[OVĚŘIT]` (details in `collect.md`);
 - no LibreOffice → DOCX without PDF and without table-of-contents page numbers.
 
-**What to extract.** Read every input file well enough to take out: what is built, demolished or felled (objects, dimensions, heights, areas, parcels, roads, utilities, terrain works,
+**What to extract.** Read every input file well enough to take out (a file you cannot read, such as audio, a DWG or a scan without text, goes to `known_gaps` with its name; never report it as read or infer content from its name): what is built, demolished or felled (objects, dimensions, heights, areas, parcels, roads, utilities, terrain works,
 lighting, fencing); investor, designer, client; the proceeding; the authority's exact numbered requirements (each becomes a row the document answers); earlier decisions of AOPK or the
 building authority with file numbers and dates; field-work facts (who, when, which seasons, what was seen, species lists, tree measurements, photo list and captions).
 PDF text: `pdftotext -layout file.pdf -` if poppler exists, otherwise the Read tool on the PDF. Look at every photograph before you caption it and describe only what you see; a species you
-recognise in a photograph is `[OVĚŘIT]` until the biologist's notes or NDOP name it. Dates come from captions and notes (Word images carry no EXIF).
+recognise in a photograph is `[OVĚŘIT]` until the biologist's notes name it. Dates come from captions and notes (Word images carry no EXIF).
 Voice notes and field notes are the primary source for observations: transcribe species as named and mark doubtful ones with `?` after the Czech name.
 Look at the situation drawing and the orthophoto for wet spots, ponds or features that no data layer holds.
 
@@ -39,8 +39,7 @@ document in it, and keep `[OVĚŘIT: originál]` where the original is missing. 
 
 **Compare sources while you read** (visit dates, investor name, distances, heights, areas, protection zones, numbers in the authority's request versus the drawings). Each disagreement between primary
 documents becomes a `contradictions` entry (with the value you will use, why it is more probable, the cause and who can settle it) and an inline `[OVĚŘIT: rozpor – A vs B]` where the text uses the value (invariant 2). Numbers of a reference export (NDOP query, ÚSES distance,
-forest edge, visibility, field dates, investor name) are compared with your own data: the document carries your own measurement and its primary source; the difference goes to `contradictions`
-for the review notes; a number you cannot re-measure is left out and the sentence says what is still to be measured (`[OVĚŘIT: změřit z <primární zdroj>]`).
+forest edge, visibility, field dates, investor name) are compared with your own data: the document carries your own measurement and its primary source; the difference is a `known_gaps` line without the tool's name and value (invariant 2); a number you cannot re-measure is left out and the sentence says what is still to be measured (`[OVĚŘIT: změřit z <primární zdroj>]`).
 
 **Writing `case.yaml`.** Follow `case-yaml.md`; change it with the Edit tool, one block at a time (a script that rewrites the whole file drops the comments and the sources noted in them). Enter each fact once with its source in a comment or the text field. Unknown stays empty
 and becomes a line in `known_gaps`. Decide the documents from the authority's request ("biologické posouzení", "hodnocení vlivu na krajinný ráz", "hodnocení podle § 67"); one case can hold several documents that share one analysis.
@@ -53,7 +52,7 @@ Fill the title-page and identification fields (`objednatel`, `investor`, `projek
 
 - A reference export's NDOP query returned 0 records where a query by cadastral area returned thousands: run both, explain the difference, never write "no records" because one query was empty.
 - Distance from a parcel boundary overstates the risk when the footprint is a corner of a large parcel and understates it when the PD footprint was guessed: name the reference.
-- The protective belt of a forest differs between years and between drawings and law (30 m vs 50 m): quote the rule and its date, flag the drawing.
+- The protective belt of a forest differs between drawings (50 m) and the law (§ 14 odst. 2 of 289/1995 Sb. says 30 m in the stored wording): quote the stored wording and its date, flag the drawing.
 - Field-visit dates differ between sources, photo captions and the biologist's notes: use the photo-documented dates and flag the difference.
 - A felling permit needs the stem circumference at 130 cm; a measured diameter is converted (π·d) and marked "cca" (the table adds "cca" itself: enter the plain number).
 - The authority's requirements are a checklist: put them in `vyzva_pozadavky` so a table maps each requirement to the chapter that answers it.

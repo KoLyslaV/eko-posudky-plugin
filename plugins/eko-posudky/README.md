@@ -78,13 +78,14 @@ Každý druh informace z internetu má svůj postup a příkaz (soupis je v `ski
 - `skills/posudek/` – postup a odborná pravidla (`SKILL.md` s neměnnými pravidly a fázemi, `references/` se čtou po fázích a podle typu dokumentu)
 - `skills/dohledani-zdroju/` – kde a jak dohledat veřejné zdroje, jak je uložit a doložit, že byly přečteny
 - `agents/posudek-reviewer.md` – nezávislý kontrolor: před předáním znovu přečte kapitoly proti datům (jen čte a hlásí, nic neupravuje)
-- `scripts/eko.py` – jediný vstup pro všechny deterministické kroky (`doctor`, `profile`, `new-case`, `collect`,
-  `proximity`, `analyze`, `build`, `check`, `law`, `fetch`, `find`, `sources`)
+- `scripts/eko.py` – jediný vstup pro všechny deterministické kroky (`doctor`, `profile`, `new-case`, `collect`, `ndop`,
+  `proximity`, `analyze`, `build`, `check`, `law`, `fetch`, `find`, `sources`, `probe` a další; úplný výpis ukáže `eko.py` bez argumentů)
 - `scripts/collect/` – sběr dat (AOPK, ČÚZK, ČHMÚ, GBIF), `analyze_base.py`, `build_docx.py`, `check.py`
 
 ## Odkud plugin bere data
 
-Při sběru dat se plugin připojuje na veřejné servery: AOPK (`gis.nature.cz`), ČÚZK (`ags.cuzk.gov.cz`),
-ČHMÚ (`opendata.chmi.cz`), GBIF (`api.gbif.org`) a pokud je dostupná, geologická mapa ČGS (`mapy.geology.cz`).
+Při sběru dat se plugin připojuje na veřejné servery, například AOPK (`gis.nature.cz`), ČÚZK (`ags.cuzk.gov.cz`),
+ČHMÚ (`opendata.chmi.cz`), GBIF (`api.gbif.org`), e-Sbírku (`opendata.eselpoint.gov.cz`) a pokud je dostupná, geologickou mapu ČGS (`mapy.geology.cz`).
+Úplný soupis 22 druhů zdrojů je v `skills/dohledani-zdroju/zdroje.yaml`, živou kontrolu dostupnosti dělá `eko.py probe`.
 Podklady k případu (dokumenty klienta, fotografie) se nikam neodesílají a zůstávají ve vaší složce; do těchto služeb
 jdou jen čísla parcel a souřadnice záměru. Při psaní kapitol je zpracovává Claude jako při každé práci s vašimi soubory.
