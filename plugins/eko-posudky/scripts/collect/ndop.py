@@ -155,6 +155,28 @@ def parse(td):
             'do': td[7], 'autor': td[8]}
 
 
+def restore_session(ctx, path):
+    """Cookies bez data vypršení (session cookies) Chromium po zavření prohlížeče zahodí, proto se přihlášení ukládá zvlášť."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            cookies = json.load(f).get('cookies', [])
+        if cookies:
+            ctx.add_cookies(cookies)
+        return len(cookies)
+    except (OSError, ValueError) as e:
+        print('NDOP: uložené přihlášení nelze načíst (%s)' % type(e).__name__)
+        return 0
+
+
+def save_session(ctx, path):
+    """Uloží cookies přihlášení pro příští běh; soubor je stejně citlivý jako heslo k relaci – jen pro uživatele, nikdy do gitu ani do logu."""
+    try:
+        ctx.storage_state(path=path)
+        os.chmod(path, 0o600)
+    except Exception:
+        pass
+
+
 def launch(pw, profile, headless=True):
     """Trvalý profil prohlížeče: nainstalovaný Chrome, nebo Edge, jinak Chromium od Playwrightu (stáhne se jednou)."""
     base = {'user_data_dir': profile, 'headless': headless, 'viewport': {'width': 1500, 'height': 1100}}
