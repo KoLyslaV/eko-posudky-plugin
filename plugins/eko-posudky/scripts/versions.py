@@ -23,6 +23,7 @@ VARIANTS = ("marked", "clean", "plain")
 SUFFIX = {"marked": "-s-rozpory", "clean": "-bez-rozporu", "plain": "-cisty-text"}
 LABEL = {"marked": "s rozpory a místy k ověření", "clean": "bez rozporů, s místy k ověření", "plain": "čistý text"}
 DRAFT_STATUS = "Pracovní verze k revizi autorizovanou osobou"      # the title-page draft line; `status` in case.yaml is optional and defaults to this
+PROCESS_NOTE_START = "Podklady pro analýzu a návrh textu připravil"      # the note on how the draft came about: printed in the marked and clean versions only, so the plain-vs-clean comparison skips it
 MISSING = "neuvedeno"        # what an identification cell reads in the plain version when the data were not supplied
 
 

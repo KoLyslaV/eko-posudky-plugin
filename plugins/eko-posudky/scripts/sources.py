@@ -415,14 +415,21 @@ def cmd_redlist(case: Path, names: list) -> int:
             if len(cells) >= 5:
                 rows.append(" | ".join(cells[1:5]))      # latin | czech | category | group
         sid = "redlist-" + re.sub(r"[^a-z0-9]+", "-", fold(name)).strip("-")
-        text = "\n".join(rows)
+        if not rows and not ("promka" in page and "České jméno" in page):      # no rows AND no results table head: an error page or a changed layout, not an answer
+            print(f"[redlist] {name}: the portal returned no result page (an error page or a changed layout); nothing stored. Try again later; "
+                  "until then the Red List category stays [OVĚŘIT]")
+            rc = 1
+            continue
+        # an EMPTY result page is stored as a dated statement, never as an empty file: "0 rows" says what the portal answered, and only that
+        text = "\n".join(rows) if rows else (f"Portál Červených seznamů AOPK ČR odpověděl dne {now_iso()[:10]} na hledání „{name}“: 0 řádků "
+                                              "(druh pod tímto zápisem v Červených seznamech nenalezen; jiný pravopis nebo synonymum nelze vyloučit).")
         txt = folder / f"{sid}.txt"
         txt.write_text(text, encoding="utf-8")
         save_entry(case, {"id": sid, "kind": "web", "title": f"Červené seznamy AOPK ČR – hledání „{name}“", "url": url, "retrieved_at": now_iso(),
                           "file": txt.name, "text_file": txt.name, "sha256": sha256(txt), "bytes": txt.stat().st_size, "content_type": "text/plain",
                           "origin": "result page of portal23.nature.cz/redlist reduced to its rows"})
         hit = [r for r in rows if fold(r).startswith(fold(name))]
-        print(f"[redlist] {name}: " + ("; ".join(hit) if hit else ("rows: " + "; ".join(rows[:3]) if rows else "NOT FOUND in the Red Lists (not listed = not threatened / or another spelling)")) + f"  [{sid}]")
+        print(f"[redlist] {name}: " + ("; ".join(hit) if hit else ("rows: " + "; ".join(rows[:3]) if rows else "portal answered with 0 rows for this spelling (not found; a synonym or another spelling is possible, so write \"not found under this name\", not \"not threatened\")")) + f"  [{sid}]")
         # a species that is not on the Red Lists is an answer, not a failure: the exit code stays 0 (an unreachable portal raises FetchError)
     return rc
 

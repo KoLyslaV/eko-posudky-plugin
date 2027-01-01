@@ -221,6 +221,27 @@ def ensure_style(doc, name, base="Normal"):
         return st
 
 
+def process_note(case, facts, cfg) -> str:
+    """The note about how the draft came about. It names only the sources this case really has: NDOP only with an NDOP export,
+    GBIF only with GBIF records (a fixed wording once claimed NDOP in documents built without it). `process_note:` under `document:` in case.yaml replaces it."""
+    if str(cfg.get("process_note") or "").strip():
+        return str(cfg["process_note"]).strip()
+    occ_source = (facts.get("occurrence") or {}).get("source")
+    parts = []
+    if (case / "inputs" / "geodata" / "data.json").exists():
+        parts.append("sběr geodat")
+    if occ_source == "ndop":
+        parts.append("export z NDOP")
+    elif occ_source == "gbif":
+        parts.append("záznamy z GBIF")
+    if (case / "work" / "proximity.json").exists():
+        parts.append("měření vzdáleností")
+    if (case / "inputs" / "kultura" / "viditelnost.json").exists():
+        parts.append("analýza viditelnosti")
+    what = f" ({', '.join(parts)})" if parts else ""
+    return f"{versions.PROCESS_NOTE_START} automatizovaný postup{what}; odborné závěry a opatření odpovídají zpracovateli po revizi."
+
+
 def setup_styles(doc):
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21.0)
@@ -454,8 +475,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     for line in dcfg.get("authors") or [f'Terénní šetření a fotodokumentace: {need(teren.get("person"), "jméno")}, {need(teren.get("date"), "datum návštěvy")}']:
         para(versions.apply_variant(str(line), variant), after=2)
     if variant != "plain":      # a note about how the draft came about belongs in the working versions, not in the text handed over
-        para("Podklady pro analýzu a návrh textu připravil automatizovaný postup (sběr geodat, NDOP, měření vzdáleností, "
-             "viditelnosti); odborné závěry a opatření odpovídají zpracovateli po revizi.", size=9, after=2)
+        para(process_note(case, facts, dcfg), size=9, after=2)
 
     # ---- body
     fig_seen, captions_f, captions_t = set(), [], []
@@ -497,26 +517,45 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
             # column widths follow the text length (long descriptions get room, codes and marks stay narrow)
             wts = [min(max(len(re.sub(r"[*\\[\\]]", "", r[c])) if c < len(r) else 0 for r in rows), 55) for c in range(ncol)]
             wts = [max(w, 10) ** 0.8 for w in wts]
-            total_w = 16.6
+            sec0 = doc.sections[0]
+            total_w = (sec0.page_width - sec0.left_margin - sec0.right_margin) / 360000      # the text width of the page (EMU -> cm); a fixed 16.6 cm was wider than the 16.2 cm text block
             table.autofit = False
-            # a column is never narrower than its longest word (no mid-word wraps such as "doplňujíc|í")
-            char_cm = 0.17 if fs == 8 else 0.19
-            floors = [max((len(w) for r in rows if c < len(r) for w in re.sub(r"[*\[\]]", "", r[c]).split()), default=1) * char_cm + 0.35
-                      for c in range(ncol)]
-            widths = [total_w * wts[c] / sum(wts) for c in range(ncol)]
-            for _ in range(ncol):  # raise the narrow columns to their floor, take the surplus from the wide ones
-                low = [c for c in range(ncol) if widths[c] < floors[c]]
-                if not low:
+            widths = None
+            for fs_try in ([fs] if fs <= 7 else [fs, 7]):
+                fs = fs_try
+                # a column is never narrower than its longest word (no mid-word wraps such as "doplňujíc|í")
+                char_cm = {9: 0.19, 8: 0.17}.get(fs, 0.15)
+                floors = [max((len(w) for r in rows if c < len(r) for w in re.sub(r"[*\[\]]", "", r[c]).split()), default=1) * char_cm + 0.35
+                          for c in range(ncol)]
+                widths = [total_w * wts[c] / sum(wts) for c in range(ncol)]
+                for _ in range(ncol):  # raise the narrow columns to their floor, take the surplus from the wide ones
+                    low = [c for c in range(ncol) if widths[c] < floors[c]]
+                    if not low:
+                        break
+                    need = sum(floors[c] - widths[c] for c in low)
+                    rest = [c for c in range(ncol) if c not in low and widths[c] > floors[c]]
+                    room = sum(widths[c] - floors[c] for c in rest)
+                    for c in low:
+                        widths[c] = floors[c]
+                    for c in rest:
+                        widths[c] -= need * (widths[c] - floors[c]) / room if room else 0
+                if sum(widths) <= total_w + 0.01:
                     break
-                need = sum(floors[c] - widths[c] for c in low)
-                rest = [c for c in range(ncol) if c not in low and widths[c] > floors[c]]
-                room = sum(widths[c] - floors[c] for c in rest)
-                for c in low:
-                    widths[c] = floors[c]
-                for c in rest:
-                    widths[c] -= need * (widths[c] - floors[c]) / room if room else 0
+            if sum(widths) > total_w + 0.01:      # even 7 pt does not fit the longest words: squeeze to the text width (words may break) and say so
+                print(f"[build] warning: table {len(captions_t)} ({ncol} columns) does not fit the text width with whole words; "
+                      "split it or shorten its headings and cells")
+                widths = [w * total_w / sum(widths) for w in widths]
+            widths = [max(w, 1.1) for w in widths]      # no column narrower than 1.1 cm ...
+            for _ in range(ncol):                       # ... and the sum still stays within the text width: the surplus comes off the wider columns
+                over = sum(widths) - total_w
+                wide = [c for c in range(ncol) if widths[c] > 1.1 + 0.01]
+                if over <= 0.01 or not wide:
+                    break
+                room = sum(widths[c] - 1.1 for c in wide)
+                for c in wide:
+                    widths[c] -= min(over, room) * (widths[c] - 1.1) / room
             for ci in range(ncol):
-                wcm = max(widths[ci], 1.1)
+                wcm = widths[ci]
                 table.columns[ci].width = Cm(wcm)
                 for ri in range(len(rows)):
                     table.cell(ri, ci).width = Cm(wcm)

@@ -1,6 +1,6 @@
 # KR: hodnocení vlivu na krajinný ráz (§ 12 ZOPK), about 25–30 pages
 
-Method: Vorel a kol. (2004), six steps: viewshed (dotčený krajinný prostor, DoKP), identification of features, classification (význam / cennost / projev), impact grade 1–6 per feature, impact on the legal criteria of § 12 odst. 1,
+Method: a working procedure inspired by Vorel a kol. (2004); the six steps are this plugin's convention, the text of the method was not opened (say so in the methodology chapter and keep it `[OVĚŘIT]` until it is read): viewshed (dotčený krajinný prostor, DoKP), identification of features, classification (význam / cennost / projev), impact grade 1–6 per feature, impact on the legal criteria of § 12 odst. 1,
 summary with conditions. The viewshed comes from relief (permanent barriers); vegetation and buildings are shown separately because screening can disappear. Checklists for the visual characteristic (V1–V15), heritage and value
 indicators and the legal aspects are in `kr-criteria.md`. Headings: `outlines.yaml`, key `kr`.
 

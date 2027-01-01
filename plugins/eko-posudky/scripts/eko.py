@@ -33,6 +33,7 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -301,11 +302,17 @@ def main():
         return collect(args)
     if cmd == "proximity":
         if not args or args[0].startswith("-"):
-            print("usage: eko.py proximity <case_dir> [footprint.geojson] [radius_m]   (all features of the file are measured as one footprint)")
+            print("usage: eko.py proximity <case_dir> [footprint.geojson] [radius_m] [--name <name>]   (all features of the file are measured as one footprint; --name stores an extra measurement as work/proximity_<name>.json)")
             return 2
+        args = list(args)
+        name = None
+        if "--name" in args:      # a named extra measurement (a sub-footprint, a route): work/proximity_<name>.json; `analyze` keeps using work/proximity.json, `check` knows the values
+            i = args.index("--name")
+            name = re.sub(r"[^A-Za-z0-9_-]+", "-", args[i + 1]) if i + 1 < len(args) else None
+            del args[i:i + 2]
         case = Path(args[0])
         fp = Path(args[1]) if len(args) > 1 else case / "inputs/geodata/zamer_parcely.geojson"
-        return run_script("proximity.py", fp, case / "work/proximity.json", *(args[2:3] or []))
+        return run_script("proximity.py", fp, case / "work" / (f"proximity_{name}.json" if name else "proximity.json"), *(args[2:3] or []))
     if cmd == "georef":
         return run_script("georef.py", *args)
     if cmd == "ndop":
@@ -330,6 +337,16 @@ def main():
         if "--remove" in args:      # eko.py sources <case> --remove <id>
             return run_script("sources.py", "remove", args[0], args[args.index("--remove") + 1])
         return run_script("sources.py", "list", *args)
+    if cmd == "build" and args:      # build always re-runs analyze first: facts.json and the snippets then match the current case.yaml (a stale one put old values into the tables)
+        rc = run_script("analyze_base.py", args[0])
+        if rc:
+            return rc
+        counter = Path(args[0]) / "work" / "build-count.json"      # build-check cycles are limited to three (build-handover.md): count them so `check` can say which one this is
+        try:
+            n_build = json.loads(counter.read_text(encoding="utf-8")).get("n", 0) + 1
+        except (OSError, ValueError):
+            n_build = 1
+        counter.write_text(json.dumps({"n": n_build}), encoding="utf-8")
     if cmd in ("build", "check"):
         return run_script({"build": "build_docx.py", "check": "check.py"}[cmd], *args)
     print(f"unknown command {cmd}\n{__doc__}")

@@ -23,7 +23,7 @@ chapter files are in `chapter-markup.md`.
 - `occurrence` – occurrence data block:
 
       occurrence:
-        source: ndop | gbif          # ndop: csv columns latin, cesky, kategorie, pocet, posledni
+        source: ndop | gbif          # required (no default): `analyze` stops without it. ndop: csv columns latin, cesky, kategorie, pocet, posledni
         glob: "*.csv"                # optional; default: every CSV in inputs/occurrence (summary and record-level files are merged)
         query_date: "<d. m. rrrr>"         # the day the NDOP query was run (file header or portal), not today by default
         area: "k. ú. A, k. ú. B, 2016–2026"
@@ -37,6 +37,7 @@ chapter files are in `chapter-markup.md`.
   `fit` is `yes`, `possible` or `no`. A protected NDOP species without a `relation` entry is reported as a gap.
 - `fusion` – `{doc_id: "inputs/fusion/export.docx"}`: a reference export (invariant 7 in `SKILL.md`). It is parsed; its empty chapters are listed in
   `gaps.md` (these are the chapters you write). Its figures and numbers are not reused; `check` compares the headings of the export with the document.
+- `documents.<id>.process_note` (or `document.process_note`) – replaces the sentence on the "Údaje o zpracovateli" page about how the draft came about (marked and clean versions only). Default: generated from the sources the case really has (geodata, NDOP only with an NDOP export, GBIF, proximity, visibility).
 - `documents.<id>.theme` (or `document.theme`) – visual theme applied after the build: `herbar` (default), `zapisnik`, `mapa` or `none`.
 - `drawings` – PDF pages from the PD turned into figures. `figures` – any other image under `inputs/`.
 - `kr` – `height_m` (ridge height used for visibility), `viewpoints` (rows `{id, label, ref: <feature id>, type}`).

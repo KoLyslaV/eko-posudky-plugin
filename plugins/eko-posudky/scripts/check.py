@@ -24,6 +24,7 @@ from pathlib import Path
 from docx import Document
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I drops the script dir from sys.path
+import check_coverage as cov  # noqa: E402
 import contradictions as cx  # noqa: E402
 import overeni as ov  # noqa: E402
 import sources as src  # noqa: E402
@@ -66,6 +67,19 @@ def main(case: Path, doc_id: str | None = None) -> int:
     paras = [(p.style.name, re.sub(r"\s+", " ", p.text) if p.style.name.startswith("Heading") else p.text) for p in doc.paragraphs]
     text = "\n".join(t for _, t in paras) + "\n" + "\n".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
     fails = []
+    try:
+        n_build = json.loads((case / "work" / "build-count.json").read_text(encoding="utf-8")).get("n", 0)
+    except (OSError, ValueError):
+        n_build = 0
+    if n_build > 3:
+        print(f"note: this is build no. {n_build}; three build-check cycles are allowed. Report what still fails to the user verbatim; never add marks or change outline/status to pass (a check that fails by a constant amount is a plugin defect)")
+    # 0. facts.json must have been made from the current case.yaml (an edit of zamer / rizeni / teren / zpracovatel / kr after `analyze` leaves old values in the tables and snippets)
+    def _norm(o):
+        return json.loads(json.dumps(o, ensure_ascii=False, default=str, sort_keys=True))
+    stale = [k for k, v in (facts.get("case") or {}).items() if _norm(v) != _norm(cfg.get(k))]
+    stale += [k for k in ("zamer", "rizeni", "teren", "zpracovatel", "kr") if cfg.get(k) is not None and k not in (facts.get("case") or {})]
+    if stale:
+        fails.append(f"work/facts.json was made from an older case.yaml (differs in: {', '.join(sorted(set(stale)))}): run `eko.py analyze <case>` and build again")
 
     # 1. structure vs Fusion export (levels 1-3)
     ours = [(s, t) for s, t in paras if s.startswith("Heading")]
@@ -235,6 +249,7 @@ def main(case: Path, doc_id: str | None = None) -> int:
             def lines_nomarks(d):
                 got = [p.text for p in d.paragraphs] + [c.text for t in d.tables for r in t.rows for c in r.cells]
                 got = [re.sub(r"\s+", " ", vs.ANY_MARK.sub("", g)).strip() for g in got]
+                got = [g for g in got if not g.startswith(vs.PROCESS_NOTE_START)]      # the note on how the draft came about is printed in the clean version only (build_docx.process_note)
                 return [re.sub(r"[\s.…]*\d+$", "", g) for g in got if g]
             import difflib
             a, b = lines_nomarks(Document(str(clean_p2))), lines_nomarks(pdoc)
@@ -246,6 +261,8 @@ def main(case: Path, doc_id: str | None = None) -> int:
             except OSError:
                 st = {"overrides": 0, "missing_cells": 0}
             allowed = st["overrides"] + st["missing_cells"]
+            if n_changed < allowed:      # the comparison is an upper bound: spare allowance would hide a real unmarked difference, so say so
+                print(f"note: {plain_p.name}: {allowed - n_changed} plain wording(s)/missing cell(s) allowed but not found as line differences (the chapters count {allowed}, the documents differ in {n_changed}); a spare allowance can hide a real difference - read the plain version against the clean one")
             if n_changed > allowed:
                 x, y = next(((x, y) for x, y in changed if x != y), ([""], [""]))
                 fails.append(f"{plain_p.name} differs from the clean version in {n_changed} line(s) but the chapters have only {st['overrides']} plain wording(s) "
@@ -289,9 +306,22 @@ def main(case: Path, doc_id: str | None = None) -> int:
     fails += cite_problems
     for n_ in ev_notes + cite_notes:
         print(f"note: {n_}")
+    # soft coverage lists (never a failure; measured on three real cases before they were added): what the reviewer would have to look up
+    for label_, items_ in (("legal provisions (§) cited without any verified record", cov.provisions_without_record(cfg, text)),
+                           ("standards cited without a verified record or an [OVĚŘIT] in the paragraph", cov.standards_without_record(cfg, text)),
+                           ("distances and areas in the text that occur in no data file of the case (facts, snippets, proximity*.json, case.yaml)", cov.numbers_without_source(case, text))):
+        if items_:
+            print(f"note: {label_}: {'; '.join(items_)}")
     for e in vitems:
         if re.search(r"e-?sb[ií]rk|zakonyprolidi|aktuáln\w+ znění", f"{e.get('where_to_find','')} {e.get('why_unknown','')}", re.I):
             print(f"note: verify entry '{e['title']}' sends the reader to a public legal source - read it with `eko.py law` and record it in `verified` instead of listing it")
+    # 5g. tables stay inside the text block of the page (a table wider than the text block runs into the margin or off the page)
+    sec_ = doc.sections[0]
+    text_w = (sec_.page_width - sec_.left_margin - sec_.right_margin) / 360000
+    for i_, t_ in enumerate(doc.tables, 1):
+        w_ = sum(c.width for c in t_.columns if c.width) / 360000
+        if w_ > text_w + 0.05:
+            fails.append(f"table no. {i_} of the document ({len(t_.columns)} columns) is {w_:.1f} cm wide, the text block {text_w:.1f} cm: split it or shorten its headings")
     # 6. every figure and table cross reference in the text resolved (build_docx raises otherwise); images present
     if not len(doc.inline_shapes):
         fails.append("document has no images (maps, photographs)")

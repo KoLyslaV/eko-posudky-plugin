@@ -8,7 +8,7 @@
     EKO check <case> <doc_id>      # structure, placeholders, measures, declared distances, the three versions, both lists -> out/review-notes-<doc_id>.md
 
 Fix every hard failure in the chapters or the data, then build and check again; layout problems are fixed in the content (shorter table cells, smaller figure keys), because a hand edit of the DOCX is lost at the next build.
-Keep `outline` and `status` as they are (`checks` only grows). At most three build–check cycles; what still fails goes to the user verbatim.
+Keep `outline` and `status` as they are (`checks` only grows). `build` runs `analyze` first, so `facts.json` always matches `case.yaml` (an `analyze_extra.py` you did not write is read before the first `build`); `build` counts itself in `work/build-count.json` and `check` reports the number. At most three build–check cycles; what still fails goes to the user verbatim.
 
 **Look at the document.** `check` passes documents with a blank client field, a wrong caption or a broken table, so convert pages and open them:
 

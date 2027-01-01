@@ -26,7 +26,7 @@ replacement pond, planting, compensation · timing of earthworks and demolition,
 lighting (fully shielded, warm, no illumination of façades and greenery) · fencing off meadows, ÚSES, forest edge and stream with a surveyed line · handling of invasive species (soil, cutting dates, reseeding) ·
 water protection during construction (spills, sediment, concrete milk) · spring control survey before any intervention in a spot where protected species cannot be excluded (visits, months, at least one night visit for amphibians) ·
 planting of native species at the end · ecological supervision during preparation and earthworks (qualified person, diary, stop rule, reporting to AOPK) · topsoil handling and recultivation for open land.
-Numbers of standards and conditions of AOPK are copied exactly as the inputs give them; unverified ones are `[OVĚŘIT]`.
+Numbers of standards and conditions of AOPK are copied exactly as the inputs give them; unverified ones are `[OVĚŘIT]`. A parameter taken from a care standard (SPPK) is written only after `eko.py sppk <code> --case <case>` stored the standard, with a `verified` record whose `quote` is the sentence of the standard the value comes from (limits and units exactly: a threshold such as "up to 30 mm" must not be turned around); a standard you cite from memory is `[OVĚŘIT]`. Call a standard by the name of the catalogue (`A01 002`, not `01 002`). `check` lists standards cited without a record.
 
 ## Measure parameters seen in earlier cases
 
