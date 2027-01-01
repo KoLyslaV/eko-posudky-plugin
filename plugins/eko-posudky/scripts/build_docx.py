@@ -48,7 +48,7 @@ ABBR = [
     ("ČHMÚ", "Český hydrometeorologický ústav"), ("ČÚZK", "Český úřad zeměměřický a katastrální"),
     ("DMP 1G", "digitální model povrchu 1. generace"), ("DMR 5G", "digitální model reliéfu 5. generace"),
     ("EO", "ekvivalentní obyvatel"), ("EVL", "evropsky významná lokalita (Natura 2000)"),
-    ("JESO", "Jeskyně – evidence AOPK ČR"), ("KO, SO, O", "kriticky ohrožený, silně ohrožený, ohrožený druh (vyhl. č. 395/1992 Sb.)"),
+    ("JESO", "Jeskyně – evidence AOPK ČR"), ("KO, SO, O", "kriticky ohrožený, silně ohrožený, ohrožený druh (kategorie podle vyhl. č. 395/1992 Sb., zrušené od 1. 1. 2027)"),
     ("KÚ SK", "Krajský úřad Středočeského kraje"), ("NDOP", "Nálezová databáze ochrany přírody (AOPK ČR)"),
     ("OOP", "orgán ochrany přírody"), ("ÚSES", "územní systém ekologické stability"),
     ("VKP", "významný krajinný prvek"), ("ZABAGED", "Základní báze geografických dat ČR (ČÚZK)"),

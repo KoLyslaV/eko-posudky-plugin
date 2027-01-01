@@ -422,6 +422,12 @@ def main(case: Path):
 
 
 # ------------------------------------------------------------------ occurrence records
+# Protection categories of specially protected species: I/II/III (decree 320/2026 Sb., from 1. 1. 2027) and the repealed KO/SO/O
+# (decree 395/1992 Sb., annex III; still found in exports and documents from before 2027). The two systems are NOT convertible 1:1.
+CAT_NEW = ("I", "II", "III")
+CAT_OLD = ("KO", "SO", "O")
+
+
 def load_ndop(files, gaps):
     """Read every NDOP csv of inputs/occurrence and return (species rows, number of raw records).
 
@@ -472,7 +478,7 @@ def load_ndop(files, gaps):
 def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
     """NDOP export or GBIF records + the biologist's relation of each species to the site (case.yaml: occurrence.relation).
 
-    CSV columns (UTF-8, header row):  latin, cesky, kategorie (KO/SO/O/Z comma separated, NDOP) , pocet, posledni  -> source: ndop
+    CSV columns (UTF-8, header row):  latin, cesky, kategorie (I/II/III, or KO/SO/O in exports from before 2027, plus Red List codes, comma separated, NDOP) , pocet, posledni  -> source: ndop
                                       sci, species, lon, lat, year, date, dataset, basis, recordedBy, cls, kingdom   -> source: gbif
     """
     files = sorted((case / "inputs" / "occurrence").glob(occ.get("glob", "*.csv")))
@@ -488,7 +494,15 @@ def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
         if n_records and "records_total" not in occ:
             occ = {**occ, "records_total": n_records}
         sign = [r for r in rows_csv if r.get("latin")]
-        protected = [r for r in sign if any(x in ("KO", "SO", "O") for x in r.get("kategorie", "").split(","))]
+        protected = [r for r in sign if any(x in CAT_NEW + CAT_OLD for x in r.get("kategorie", "").split(","))]
+        cats_seen = {x for r in sign for x in r.get("kategorie", "").split(",")}
+        if cats_seen & set(CAT_OLD) and cats_seen & set(CAT_NEW):
+            gaps.append("occurrence: the export mixes the old categories KO/SO/O (decree 395/1992 Sb., repealed 1. 1. 2027) and the new I/II/III "
+                        "(decree 320/2026 Sb.); they do not convert one to one. Take every category from one source and say in the text which one")
+        elif cats_seen & set(CAT_OLD):
+            gaps.append("occurrence: the export carries the old categories KO/SO/O (decree 395/1992 Sb., annexes II and III repealed from 1. 1. 2027). "
+                        "For a document dated 1. 1. 2027 or later take the category I/II/III of each species from the NDOP filter or from decree 320/2026 Sb. "
+                        "(do not convert KO/SO/O by hand); mark it [OVĚŘIT] until read")
         facts["occurrence"] = {"source": "ndop", "records": occ.get("records_total", len(rows_csv)), "significant_species": len(sign), "protected_species": len(protected),
                                "area": occ.get("area"), "query_date": occ.get("query_date"), "src": occ.get("src", "NDOP, AOPK ČR")}
         out, no_rel = [], []
@@ -500,7 +514,7 @@ def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
             out.append([f'{r["cesky"]} ({latin(r["latin"])})', r["kategorie"].replace(",", ", "), f'{r.get("pocet", "")}; {r.get("posledni", "")}', fit[rr["fit"]], rr["relation"]])
         if no_rel:
             gaps.append(f"occurrence.relation (case.yaml) lacks {len(no_rel)} protected species; add fit (yes/possible/no) and one sentence for those "
-                        f"the text discusses (at least every KO/SO/O species with records within the cadastral areas): {', '.join(no_rel)}")
+                        f"the text discusses (at least every species of protection category I/II/III, or KO/SO/O in an older export, with records within the cadastral areas): {', '.join(no_rel)}")
         snip["tab_occurrence"] = md_table(["Druh", "Kategorie", "Nálezů; poslední nález", "Biotop na ploše", "Vztah k záměru"], out)
         snip["tab_occurrence_other"] = md_table(["Druh", "Kategorie", "Nálezů", "Poslední nález"],
                                                 [[f'{r["cesky"]} ({latin(r["latin"])})', r["kategorie"].replace(",", ", "), r.get("pocet"), r.get("posledni")] for r in sign if r not in protected])

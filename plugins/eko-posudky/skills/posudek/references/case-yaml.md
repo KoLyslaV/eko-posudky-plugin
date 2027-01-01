@@ -16,8 +16,8 @@ chapter files are in `chapter-markup.md`.
   (running header), `date`, `status` (optional; yellow draft line on the title page, default "Pracovní verze k revizi autorizovanou osobou". The draft marker is a plugin constant that `check` looks for in every version, so leave the line out or keep this wording), `outline`
   (headings that must exist – `check` compares; copy from the document type), optional `ident` (list of
   `[label, value]` for the identification page; a custom list replaces the automatic "Autorizace" row, so add your own row if you want one), `abbr`, `authors`, `title_lines`.
-- `flora`, `fauna` – species list rows `[český název, latinsky, status, poznámka]`; status is `KO`/`SO`/`O` (decree
-  395/1992 Sb.), Red List category, `invazní`, or `-`. Only species that were OBSERVED. `dreviny.druhy` rows
+- `flora`, `fauna` – species list rows `[český název, latinsky, status, poznámka]`; status is the protection category `I`/`II`/`III` (decree 320/2026 Sb., from 1. 1. 2027) or, in an older document, `KO`/`SO`/`O` (decree
+  395/1992 Sb.; never converted), Red List category, `invazní`, or `-`. Only species that were OBSERVED. `dreviny.druhy` rows
   `[český název, latinsky, poznámka]`; `dreviny.stromy` rows `{c, druh, prumer, obvod, pozn}` (one per tree to be
   felled or protected; `obvod` is the circumference at 130 cm).
 - `occurrence` – occurrence data block:

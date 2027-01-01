@@ -12,9 +12,12 @@ Nepřihlásí-li se uživatel do 5 minut nebo okno zavře, skript skončí s kó
 
 Výstup do --out:
   ndop_vse.csv        všechny pozitivní nálezy (ID, druh, lokalizace, datum, autor, kategorie)
-  ndop_vyznamne.csv   druhy s kategorií vyhl. 395/1992 (KO/SO/O) nebo Červeného seznamu
+  ndop_vyznamne.csv   druhy s kategorií ochrany I/II/III (vyhl. č. 320/2026 Sb.) nebo Červeného seznamu
   ndop.md             tabulka významných druhů pro posudek + souhrn a nepůvodní druhy
-Kategorie se zjišťují samostatnými dotazy NDOP pro každou kategorii (KO, SO, O, CR, EN, VU, NT).
+Kategorie se zjišťují samostatnými dotazy NDOP pro každou kategorii (I, II, III, CR, EN, VU, NT).
+Od 1. 1. 2027 portál nemá filtry KO/SO/O (vyhl. č. 395/1992 Sb.), ale `rfZchdI/II/III` (vyhl. č. 320/2026 Sb.). Nová kategorie I/II/III
+se NEPŘEVÁDÍ z KO/SO/O (např. druh silně ohrožený podle staré vyhlášky může být nově ve II. kategorii): bere se z filtru portálu.
+Chybí-li filtr ve formuláři nebo se po zaškrtnutí neuplatnil, skript skončí chybou; nikdy nevrací nefiltrovaný výpis jako kategorii.
 Přístupová práva účtu určují, co NDOP vrátí (veřejný přístup neobsahuje zvláště chráněné druhy a vyšší kategorie ohrožení,
 plný přístup mají autorizované osoby na základě smlouvy s AOPK ČR) – chybějící záznam tedy neznamená absenci druhu.
 Licence dat: CC BY-SA 4.0, citovat podle Citačních pravidel ND OP.
@@ -30,8 +33,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIND = 'https://portal23.nature.cz/nd/find.php?akce=seznam&opener=&vztazne_id=0'
-KAT = [('KO', 'rfKO'), ('SO', 'rfSO'), ('O', 'rfO'),
+KAT = [('I', 'rfZchdI'), ('II', 'rfZchdII'), ('III', 'rfZchdIII'),
        ('CR', 'rfCcsCR'), ('EN', 'rfCcsEN'), ('VU', 'rfCcsVU'), ('NT', 'rfCcsNT')]
+LEGAL = ('I', 'II', 'III')                               # kategorie ochrany podle vyhl. č. 320/2026 Sb. (od 1. 1. 2027)
 NEPUV = [('BL', 'rfBL'), ('GL', 'rfGL'), ('WL', 'rfWL')]
 
 
@@ -92,6 +96,29 @@ def login_interactive(page, wait_s=300):
         raise LoginNeeded('nejsem přihlášena do ISOP (čas na přihlášení vypršel)')
 
 
+def check_form(page, names):
+    """Každý filtr, který skript používá, musí být ve formuláři. Chybějící pole nesmí skončit tichým nefiltrovaným výpisem
+    (po zrušení KO/SO/O portál vracel všech 3 893 nálezů pro každou kategorii)."""
+    missing = [n for n in names if not page.locator(f'input[name={n}]').count()]
+    if missing:
+        have = page.evaluate("()=>[...document.querySelectorAll('input[name^=rf]')].map(e=>e.name)")
+        raise RuntimeError('formulář NDOP nemá pole %s (portál změnil filtry); dostupná pole rf*: %s. '
+                           'Skript je nutné upravit, export zatím vložte ručně.' % (', '.join(missing), ', '.join(have) or 'žádná'))
+
+
+def set_filters(page, all_names, checks):
+    """NDOP si pamatuje poslední filtr: nejdřív se vše odškrtne, pak se zaškrtnou požadované a ověří se, že drží."""
+    check_form(page, list(all_names))
+    for name in all_names:
+        loc = page.locator(f'input[name={name}]')
+        if loc.is_checked():
+            loc.uncheck()
+    for name in checks:
+        page.check(f'input[name={name}]')
+        if not page.locator(f'input[name={name}]').is_checked():
+            raise RuntimeError(f'filtr {name} se nepodařilo zaškrtnout')
+
+
 def query(page, ku_list, od, checks=()):
     _goto(page, FIND)
     page.evaluate("()=>openModal('multiple')")
@@ -102,18 +129,15 @@ def query(page, ku_list, od, checks=()):
         hit = page.locator('#searchResultsList').get_by_text(re.compile('^' + re.escape(ku) + r' \['))
         if not hit.count():
             raise RuntimeError(f'Katastrální území „{ku}“ v NDOP nenalezeno')
-        hit.first.click()
+        try:
+            hit.first.click(timeout=15000)
+        except Exception:                                  # seznam ve vyskakovacím okně bývá pro Playwright „neviditelný“; klik přes DOM funguje
+            hit.first.evaluate('e=>e.click()')
         page.wait_for_timeout(1000)
     page.evaluate("()=>{document.getElementById('aopkModal').style.display='none'}")
     page.fill('#rfDatumOd', f'1.1.{od}')
     page.select_option('select[name=pagesizeX]', '1000')
-    names = [n for _, n in KAT + NEPUV]
-    for name in names:                                   # NDOP si pamatuje poslední filtr
-        loc = page.locator(f'input[name={name}]')
-        if loc.count() and loc.is_checked():
-            loc.uncheck()
-    for name in checks:
-        page.check(f'input[name={name}]')
+    set_filters(page, [n for _, n in KAT + NEPUV], checks)
     page.locator('#query').click()
     page.wait_for_timeout(12000)
     txt = page.inner_text('body')
@@ -227,19 +251,29 @@ def main():
             ctx.close()
             print('NDOP:', e)
             sys.exit(5)
-        total, rows = query(page, a.ku, a.od)
-        print(f'NDOP: {total} pozitivních nálezů od {a.od} ({", ".join(a.ku)})')
-        if total > len(rows):
-            print(f'Pozn.: celkový výpis zobrazuje {len(rows)} z {total} záznamů (ndop_vse.csv je neúplný); významné druhy se berou z dotazů po kategoriích.')
-        recs = [parse(r) for r in rows]
-        kat, krec = {}, {}
-        for k, name in KAT + NEPUV:
-            tot_k, rr = query(page, a.ku, a.od, (name,))
-            for r in rr:
-                x = parse(r)
-                kat.setdefault(x['latin'], set()).add(k)
-                krec[x['id']] = x                      # nálezy z kategoriálních dotazů (nezávisle na limitu 1000)
-            print(f'  {k}: {len({parse(r)["latin"] for r in rr})} druhů' + (f' (POZOR: {tot_k} záznamů, zobrazeno {len(rr)})' if tot_k > len(rr) else ''))
+        try:
+            total, rows = query(page, a.ku, a.od)
+            print(f'NDOP: {total} pozitivních nálezů od {a.od} ({", ".join(a.ku)})')
+            if total > len(rows):
+                print(f'Pozn.: celkový výpis zobrazuje {len(rows)} z {total} záznamů (ndop_vse.csv je neúplný); významné druhy se berou z dotazů po kategoriích.')
+            recs = [parse(r) for r in rows]
+            kat, krec = {}, {}
+            for k, name in KAT + NEPUV:
+                tot_k, rr = query(page, a.ku, a.od, (name,))
+                if total > 5 and tot_k >= total:             # kategorie není celý výpis: filtr se neuplatnil, výsledek by zaplavil seznam významných druhů
+                    ctx.close()
+                    print(f'NDOP: dotaz na kategorii {k} vrátil {tot_k} záznamů, stejně jako výpis bez filtru ({total}); filtr se neuplatnil. '
+                          'Export z tohoto běhu nepoužívejte, vložte ho ručně z portálu.')
+                    sys.exit(6)
+                for r in rr:
+                    x = parse(r)
+                    kat.setdefault(x['latin'], set()).add(k)
+                    krec[x['id']] = x                      # nálezy z kategoriálních dotazů (nezávisle na limitu 1000)
+                print(f'  {k}: {len({parse(r)["latin"] for r in rr})} druhů' + (f' (POZOR: {tot_k} záznamů, zobrazeno {len(rr)})' if tot_k > len(rr) else ''))
+        except RuntimeError as e:                          # změněný formulář, k. ú. nenalezeno, portál neodpovídá: žádný částečný export
+            ctx.close()
+            print('NDOP:', e)
+            sys.exit(5)
         ctx.close()
     with open(os.path.join(a.out, 'ndop_vse.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.DictWriter(f, fieldnames=list(recs[0].keys()) + ['kategorie'] if recs else ['id'])
@@ -262,9 +296,9 @@ def main():
     dnes = dt.date.today().strftime('%-d. %-m. %Y')
     with open(os.path.join(a.out, 'ndop.md'), 'w', encoding='utf-8') as f:
         f.write(f'# NDOP – {", ".join(a.ku)}, {a.od}–{dt.date.today().year} (dotaz {dnes})\n\n')
-        f.write(f'Pozitivních nálezů: {total}. Kategorie: vyhl. č. 395/1992 Sb. (KO/SO/O), Červený seznam (CR/EN/VU/NT).\n\n')
+        f.write(f'Pozitivních nálezů: {total}. Kategorie ochrany: vyhl. č. 320/2026 Sb. (I/II/III), Červený seznam (CR/EN/VU/NT).\n\n')
         f.write('| Druh | Kategorie | Nálezů | Lokalizace (NDOP) | Poslední nález, autor |\n|-|-|-|-|-|\n')
-        for lat, v in sorted(vyz.items(), key=lambda x: (min('KSO'.find(k[0]) if k in ('KO', 'SO', 'O') else 9 for k in x[1]['kat']), x[0])):
+        for lat, v in sorted(vyz.items(), key=lambda x: (min(LEGAL.index(k) if k in LEGAL else 9 for k in x[1]['kat']), x[0])):
             last = _last(v['nalezy'])
             lok = '; '.join(sorted({n['lokalizace'] for n in v['nalezy']}))
             f.write(f"| {v['cesky']} (*{lat}*) | {', '.join(sorted(v['kat']))} | {len(v['nalezy'])} | {lok[:160]} | {last['od']}, {last['autor']} |\n")

@@ -251,7 +251,9 @@ def get_law(num: int, year: int, when: str, refresh: bool = False) -> dict:
         print(f"[law] reading {num}/{year} Sb., wording effective from {od} (e-Sbírka open data) ...", flush=True)
         text = render_law(read_fragments(uri))
         if len(text) < 500:
-            sys.exit(f"law: the wording {od} of {num}/{year} came back (almost) empty")
+            sys.exit(f"law: the wording {od} of {num}/{year} came back (almost) empty: the e-Sbírka open data carry no text for it (seen with very new acts such as "
+                     f"320/2026, whose annexes are tables). Read it on e-sbirka.gov.cz/sb/{year}/{num} or in the Collection of Laws PDF; "
+                     f"`eko.py fetch <case> <pdf-url> --id <label>` stores a PDF; until it is read, what depends on it stays [OVĚŘIT]")
         txt.write_text(text, encoding="utf-8")
         meta.write_text(json.dumps({"fetched_at": now_iso(), "uri": uri, "od": od, "do": do}, ensure_ascii=False), encoding="utf-8")
     future = [o for o, _, _ in items if o > when]

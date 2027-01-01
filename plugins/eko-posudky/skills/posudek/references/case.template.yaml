@@ -32,7 +32,7 @@ documents:                 # one entry per document to produce (ids: bp, kr, par
     theme: herbar                     # visual theme: herbar (default) | zapisnik | mapa | none
     outline: []                       # headings the document must contain (check.py); filled from the document type
 
-flora: []                  # [český název, latinsky, status (KO/SO/O/invazní/-), poznámka]
+flora: []                  # [český název, latinsky, status (I/II/III from 2027, KO/SO/O before; Red List code; invazní; -), poznámka]
 fauna: []                  # [druh, latinsky, status, poznámka]  (only what was OBSERVED; potential species belong to the text)
 dreviny: {druhy: [], stromy: []}      # stromy: {c, druh, prumer, obvod, pozn}
 occurrence: {}             # NDOP / GBIF block, see references/case-yaml.md
