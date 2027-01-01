@@ -51,10 +51,10 @@ Each prevents a failure seen in real cases and holds in every phase.
 | `kr` krajinný ráz | § 12 ZOPK applies: a structure in the landscape, CHKO, natural park, visible from protected areas | `references/types/kr.md`, `references/kr-criteria.md` |
 | `par67` hodnocení podle § 67 | linear or technical intervention in open landscape assessed by an authorised person; not yet tried on a whole case | `references/types/par67.md` |
 | request citing § 83a ZOPK (content of the application, no assessment type) | the authority's letter cites it and names neither of the types above | `bp` + `kr`; say so in the first reply, the user can change it |
-| ptáci a netopýři | demolition or reconstruction of buildings; no verified outline exists | ask the user for a sample structure first, or offer `bp` |
+| `pn` ptáci a netopýři | demolition or reconstruction of a building; the question is nests and bat roosts only | `references/types/pn.md` |
 
 The request names the documents; one case can hold several and they must not contradict each other (the KR cites measures of the BP).
-Pass the ids to `new-case --docs bp,kr`; the outline of each type is in `references/outlines.yaml`, the only list of required headings you maintain (with a reference export `check` also requires its headings of levels 1–3).
+Pass the ids to `new-case --docs bp,kr` (`pn`, `par67` likewise); the outline of each type is in `references/outlines.yaml`, the only list of required headings you maintain (with a reference export `check` also requires its headings of levels 1–3).
 
 ## Phases
 

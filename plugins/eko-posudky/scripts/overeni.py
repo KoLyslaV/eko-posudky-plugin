@@ -162,7 +162,7 @@ def build_list(case: Path):
     if count.get(AUTO["title"]):
         used.append(AUTO)
     doc_cfgs = cfg.get("documents") or {}
-    names = {"bp": "Biologické posouzení", "kr": "Krajinný ráz", "par67": "Hodnocení podle § 67"}
+    names = {"bp": "Biologické posouzení", "kr": "Krajinný ráz", "par67": "Hodnocení podle § 67", "pn": "Ptáci a netopýři"}
     ld = ListDoc()
     subject = next((str(v.get("subject")) for v in doc_cfgs.values() if isinstance(v, dict) and v.get("subject")), "")
     ld.para("Seznam míst k ověření", 20, True, 4, "2F5D3A")

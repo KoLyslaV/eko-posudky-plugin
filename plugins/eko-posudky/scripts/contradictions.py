@@ -150,7 +150,7 @@ def build_list(case: Path) -> Path | None:
         ld.para(f"Počet rozporů: {len(items)}", 11, True, 4)
         ld.summary(("Č.", "Rozpor", "Hodnota použitá v textu"),
                    [(i, e["title"], e["used"]) for i, e in enumerate(items, 1)], (1.2, 9.3, 6.5))
-        names = {"bp": "Biologické posouzení", "kr": "Krajinný ráz", "par67": "Hodnocení podle § 67"}
+        names = {"bp": "Biologické posouzení", "kr": "Krajinný ráz", "par67": "Hodnocení podle § 67", "pn": "Ptáci a netopýři"}
         for i, e in enumerate(items, 1):
             where = locate(case, e, doc_ids)
             if where:

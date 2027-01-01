@@ -9,7 +9,7 @@ quote, so "verified" cannot be claimed without having fetched and read the sourc
   sources.py law <case> <act> [--date YYYY-MM-DD] [--par 83a] [--id ID] [--refresh]
         current (or dated) wording of an act from the e-Sbírka open data (no key needed), cached in ~/.eko-posudky/cache
         and refreshed when older than 3 days; the copy is stored in the case as inputs/sources/<id>.txt
-  sources.py law <case> --standard                      the acts every assessment may cite (114/1992, 395/1992, 189/2013, 289/1995, 283/2021)
+  sources.py law <case> --standard [--acts 114/1992,395/1992]   the acts every assessment may cite (114/1992, 395/1992, 189/2013, 289/1995, 283/2021); --acts narrows the list
   sources.py fetch <case> <url> --id ID [--title T]      any public web page / PDF / JSON; stores the raw file and a text copy
   sources.py redlist <case> "Latin name" ...            Red List category from the AOPK portal (stored as a source `redlist-<name>`)
   sources.py links <url> [--grep text]                  hyperlinks of a page (to find the PDF of a plan, standard or list)
@@ -596,7 +596,8 @@ def main(argv: list) -> int:
         if "--standard" in rest:
             rest.remove("--standard")
             bad = 0
-            for act in STANDARD:
+            acts = [x.strip() for x in (opt("--acts") or "").split(",") if x.strip()] or STANDARD
+            for act in acts:
                 try:
                     cmd_law(Path(rest[0]), act, when, None, None, refresh)
                     num_, year_ = parse_act(act)       # also the next published wording, when one exists: the assessment may fall under it
