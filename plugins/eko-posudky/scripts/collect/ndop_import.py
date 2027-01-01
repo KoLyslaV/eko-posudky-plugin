@@ -4,7 +4,7 @@
 Usage: ndop_import.py <ndop.md> <out.csv>
 Row format: `střevlík zlatitý (*Carabus auratus*) | KO, VU | 1 | place list | 6.6.2020, author`.
 Output columns (analyze_base.py, occurrence.source: ndop): latin, cesky, kategorie, pocet, lokalizace, posledni.
-`kategorie` keeps legal categories (KO/SO/O) and Red List categories (CR/EN/VU/NT) comma separated, no spaces.
+`kategorie` keeps legal categories (I/II/III from 2027; KO/SO/O in older tables) and Red List categories (CR/EN/VU/NT) comma separated, no spaces.
 The first line of the file that contains `Pozitivních nálezů: N` gives the total (put N into case.yaml occurrence.records_total).
 """
 import csv

@@ -72,7 +72,7 @@ sources:
     where:
     - cloud
 - id: esbirka-open-data
-  need: Current and dated wording of acts and decrees (114/1992, 395/1992, 189/2013, 289/1995, 283/2021, 318/2013, ...)
+  need: Current and dated wording of acts and decrees (114/1992, 395/1992, 189/2013, 289/1995, 283/2021, 318/2013, ...); the text of decree 320/2026 (species categories from 2027) is not in the open data yet
   used_in:
   - bp
   - kr
