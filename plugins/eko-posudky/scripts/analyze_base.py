@@ -481,7 +481,9 @@ def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
         return
     rel_ = {k_: {**v, "fit": {True: "yes", False: "no"}.get(v["fit"], v["fit"])} for k_, v in (occ.get("relation") or {}).items()}  # YAML reads bare yes/no as booleans
     fit = {"yes": "ano", "possible": "možný", "no": "ne", "?": "?"}
-    if occ.get("source", "ndop") == "ndop":
+    if occ.get("source") not in ("ndop", "gbif"):      # no default: a missing source used to read as NDOP and the built document then claimed an NDOP export that was never there
+        sys.exit("case.yaml: occurrence.source must be 'ndop' (an NDOP export) or 'gbif' (GBIF records); it is missing or unknown")
+    if occ["source"] == "ndop":
         rows_csv, n_records = load_ndop(files, gaps)
         if n_records and "records_total" not in occ:
             occ = {**occ, "records_total": n_records}
@@ -519,9 +521,12 @@ def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
     radius = occ.get("radius_m", 1500)
     inside = [r for r in rows_csv if r["_d"] <= radius]
     grp = Counter(r.get("cls") for r in inside)
-    facts["occurrence"] = {"source": "gbif", "records": len(rows_csv), f"within_{radius}": len(inside), "species": len({r["sci"] for r in inside}),
-                           "by_kingdom": dict(Counter(r.get("kingdom") for r in inside)), "birds": grp.get("Aves", 0), "insects": grp.get("Insecta", 0),
-                           "within_500": sum(1 for r in inside if r["_d"] <= 500), "src": occ.get("src", "GBIF.org"), "query_date": occ.get("query_date")}
+    # key names say what is counted: RECORDS (rows of the download) or SPECIES (distinct names); a text that writes "records" for species (or 690 downloaded for "within 1.5 km") is wrong
+    sp = lambda cls: len({r["sci"] for r in inside if r.get("cls") == cls})
+    facts["occurrence"] = {"source": "gbif", "records_downloaded": len(rows_csv), f"records_within_{radius}": len(inside), f"species_within_{radius}": len({r["sci"] for r in inside}),
+                           "records_by_kingdom": dict(Counter(r.get("kingdom") for r in inside)), "birds_records": grp.get("Aves", 0), "birds_species": sp("Aves"),
+                           "insects_records": grp.get("Insecta", 0), "insects_species": sp("Insecta"),
+                           "records_within_500": sum(1 for r in inside if r["_d"] <= 500), "src": occ.get("src", "GBIF.org"), "query_date": occ.get("query_date")}
     stat = lambda l: next((v for k_, v in (occ.get("status") or {}).items() if l.startswith(k_)), "–")
     csn = lambda l, sp: next((v for k_, v in (occ.get("cs") or {}).items() if l.startswith(k_)), sp)
     out = []
@@ -539,7 +544,7 @@ def occurrence_block(case, cfg, occ, geo, facts, snip, gaps):
     snip["tab_occurrence_close"] = md_table(["Druh (latinsky)", "Český název", "Sběr / pozorování", "Vzdálenost od hranice záměru", "Dataset, ochrana"],
                                             [[f'*{r["species"]}*', csn(r["sci"], "–"), (r.get("date") or "")[:10] or r.get("year") or "bez data", fd(r["_d"], r["_dir"]),
                                               (r.get("dataset") or "")[:8] + (f'; {stat(r["sci"])}' if stat(r["sci"]) != "–" else "")] for r in close])
-    facts["occurrence"]["within_100"] = len(close)
+    facts["occurrence"]["records_within_100"] = len(close)
     facts["occurrence"]["nearest"] = [{"species": r["species"], "d": r["_d"]} for r in sorted(inside, key=lambda r: r["_d"])[:5]]
 
 

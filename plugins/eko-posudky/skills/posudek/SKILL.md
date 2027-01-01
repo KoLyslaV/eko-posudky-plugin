@@ -80,7 +80,7 @@ Open each phase with a short plan and close it with one or two lines of result.
 
 ## Check loop
 
-`check` verifies structure and some numbers, not meaning. Repair a failure in the chapters or the data, never in the gate: `outline` and `status` stay as `new-case` wrote them unless the user asks for a change; `scripts/` and the `docs`, `match`, `not_in_text`, `plain_contains` and `not_in_plain` of an existing entry stay untouched when `check` fails; `checks` starts empty and you fill it from measured distances and the verdict sentence (`case-yaml.md`), only ever adding or tightening. Allow three build–check cycles; a failure that survives
+`check` verifies structure and some numbers, not meaning. Repair a failure in the chapters or the data, never in the gate: `outline` and `status` stay as `new-case` wrote them unless the user asks for a change; `scripts/` and the `docs`, `match`, `not_in_text`, `plain_contains` and `not_in_plain` of an existing entry stay untouched when `check` fails; `checks` starts empty and you fill it from measured distances and the verdict sentence (`case-yaml.md`), only ever adding or tightening. Allow three build–check cycles; a check that fails by the same constant amount in every cycle (e.g. always one line) is a defect of the plugin: stop, report it verbatim and never add marks or edit the data to get past it; a failure that survives
 goes to the user verbatim with its cause, and then only that failure report is sent, not a hand-over of the failing documents. Phase 5 also includes the independent review by the `posudek-reviewer` agent (details in `build-handover.md`).
 
 ## Hand-over message (Czech)
