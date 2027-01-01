@@ -12,7 +12,7 @@ je v textu označeno `[OVĚŘIT: …]` a vypsáno v samostatném seznamu.
 | Biologické posouzení (A–D: záměr, přírodní poměry, zjištěné druhy a biotopy, vlivy, opatření, závěr) | ověřeno na celém případu |
 | Hodnocení vlivu na krajinný ráz (§ 12 ZOPK, metoda Vorel a kol. 2004, stupnice 1–6) | ověřeno na celém případu |
 | Hodnocení podle § 67 zákona č. 114/1992 Sb. (11 kapitol) | zatím neověřeno na celém případu |
-| Posudek ptáků a netopýrů | zatím neověřeno na celém případu |
+| Posudek ptáků a netopýrů (`pn`, 7 kapitol podle ukázky biologa) | vyzkoušeno na jednom případu (jedna březnová návštěva, bez terénních dat o netopýrech); osnova a obsah kapitol jsou z jedné ukázky, proto je biolog prohlíží pozorněji |
 
 Z jednoho případu může vzniknout více dokumentů najednou (například biologické posouzení a krajinný ráz).
 

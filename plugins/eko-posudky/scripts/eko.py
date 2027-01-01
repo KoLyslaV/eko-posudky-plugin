@@ -6,8 +6,8 @@ Runs with any Python 3.10+ (standard library only); the first call creates a pri
 
   eko.py doctor                                   check Python packages, LibreOffice, poppler, network hosts
   eko.py profile [--jmeno ... --adresa ... --ico ... --autorizace ...]   show / save the author's identity (reused by every case)
-  eko.py new-case <case_dir> --name "<záměr>" [--docs bp,kr,par67]   scaffold a case folder with case.yaml template
-  eko.py collect <case_dir> --parcely "k.ú.: 1/1, st. 2" [--vyska 8.4] [--okruh 2000] [--krajina] [--gbif]
+  eko.py new-case <case_dir> --name "<záměr>" [--docs bp,kr,par67,pn]   scaffold a case folder with case.yaml template
+  eko.py collect <case_dir> --parcely "k.ú.: 1/1, st. 2" [--vyska 8.4] [--okruh 2000] [--krajina] [--gbif] [--typ pn]
   eko.py ndop <case_dir> [--ku "Název k. ú." ...] [--od 2016] [--login]   NDOP export of the user's own ISOP account -> inputs/occurrence/
   eko.py ndop-import <case_dir> <ndop.md>        NDOP summary table (Markdown) -> inputs/occurrence/ndop.csv
   eko.py georef <case_dir> --vertices | --image <situation.png> --anchors ... --polygon/--line ...   situation drawing -> footprint GeoJSON
@@ -146,7 +146,7 @@ def new_case(argv):
         unknown = [d for d in docs if d not in types]
         if unknown:
             sys.exit(f"[eko] new-case: unknown document type {', '.join(unknown)}; available: {', '.join(types)} "
-                     "(posudek ptáků a netopýrů has no verified outline yet: use bp or ask the biologist for a sample structure)")
+                     "(bp, kr, par67, pn)")
         block = {d: {"kind": types[d]["kind"], "subject": name, "short": f"{name} – {d.upper()}", "date": "", "status": "Pracovní verze k revizi autorizovanou osobou",
                      "outline": types[d]["outline"]} for d in docs}
         head, _, rest = tpl.partition("documents:")
@@ -220,8 +220,10 @@ def collect(argv):
     ap.add_argument("--gbif", action="store_true", help="download GBIF records within 1.5 km into inputs/occurrence/gbif.csv (no NDOP account)")
     ap.add_argument("--ndop", action="store_true", help="also download the NDOP export: opens a browser window where the user signs in to ISOP (never blocks collect)")
     ap.add_argument("--nazev", default="")
+    ap.add_argument("--typ", choices=["bp", "kr", "par67", "pn"], help="document type: pn (birds and bats) skips the zoning plan, monuments and the tree/landscape acts, which it does not use (saves minutes on a slow network)")
     a = ap.parse_args(argv)
     case = Path(a.case)
+    pn = a.typ == "pn"
     geo, kul = case / "inputs" / "geodata", case / "inputs" / "kultura"
     pc = [x for p in a.parcely for x in ("--parcely", p)]
     rc = run_script("collect/posudek_data.py", *pc, "--okruh", a.okruh, "--okruh-natura", a.okruh_natura, "--nazev", a.nazev, "--out", geo)
@@ -259,14 +261,15 @@ def collect(argv):
         stage("visibility", "collect/viditelnost.py", *pc, "--vyska", a.vyska, "--okruh", a.vis_okruh or (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", kul)
     stage("maps", "collect/mapy.py", *pc, "--okruh", (max(a.okruh, 3000) if a.krajina else a.okruh), "--out", case / "inputs" / "maps", "--sady", "biotopy,uses,pozemky,kultura",
           "--datum", (lambda d: f"{d.day}. {d.month}. {d.year}")(__import__("datetime").date.today()))
-    stage("laws", "sources.py", "law", case, "--standard")     # current wording of the acts the text will cite; a failure is reported, not fatal
+    stage("laws", "sources.py", "law", case, "--standard", *(("--acts", "114/1992,395/1992") if pn else ()))     # current wording of the acts the text will cite; a failure is reported, not fatal
 
     def source(name, *args):                # public sources read by procedure (see skills/dohledani-zdroju): a miss is a gap to report, not a failed stage
         if run_script("playbooks.py", *args):
             problems.append(f"source not obtained: {name}")
     source("decrees of protected areas and nature parks", "usop", case)
-    source("zoning plan", "zup", case)
-    source("monuments (NPÚ open data)", "pamatky", case)
+    if not pn:
+        source("zoning plan", "zup", case)
+        source("monuments (NPÚ open data)", "pamatky", case)
     if a.krajina:
         source("archive orthophotos", "archiv", case)
     if a.gbif:
@@ -320,6 +323,9 @@ def main():
     if cmd == "ndop-import":      # eko.py ndop-import <case_dir> <ndop.md>
         return run_script("collect/ndop_import.py", args[1], Path(args[0]) / "inputs" / "occurrence" / "ndop.csv")
     if cmd == "media":
+        if not args:
+            print("usage: eko.py media <file.docx> <out_dir>   (extract the pictures of a DOCX)")
+            return 2
         return run_script("collect/docx_media.py", *args)
     if cmd == "analyze":
         return run_script("analyze_base.py", args[0])

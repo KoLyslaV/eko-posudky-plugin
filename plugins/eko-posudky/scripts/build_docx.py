@@ -54,6 +54,9 @@ ABBR = [
     ("VKP", "významný krajinný prvek"), ("ZABAGED", "Základní báze geografických dat ČR (ČÚZK)"),
     ("ZCHD", "zvláště chráněný druh"), ("ZOPK", "zákon č. 114/1992 Sb., o ochraně přírody a krajiny"),
     ("ZPF", "zemědělský půdní fond"), ("ČOV", "čistírna odpadních vod"),
+    ("ČESON", "Česká společnost pro ochranu netopýrů"), ("GBIF", "Global Biodiversity Information Facility (celosvětová databáze nálezů druhů)"),
+    ("ISOP", "Informační systém ochrany přírody (AOPK ČR)"), ("MŽP", "Ministerstvo životního prostředí"),
+    ("PD", "projektová dokumentace"), ("RÚIAN", "Registr územní identifikace, adres a nemovitostí"),
 ]
 
 
@@ -464,7 +467,7 @@ def build(case: Path, pages: dict | None = None, doc_id: str | None = None, vari
     page_break(doc)
     doc.add_heading("Seznam zkratek", 1)
     body = " ".join(str(b[2]) if b[0] == "h" else " ".join(map(str, b[1:])) for b in blocks) + " " + abbr_source
-    for a, d in (dcfg.get("abbr") or [x for x in ABBR if x[0].split(",")[0].strip() in body]):     # default list: only abbreviations the text uses
+    for a, d in (dcfg.get("abbr") or [x for x in ABBR if re.search(r"(?<!\w)" + re.escape(x[0].split(",")[0].strip()) + r"(?!\w)", body)]):     # default list: only abbreviations the text uses
         p = para("", after=1)
         add_runs(p, f"**{a}** – {d}")
     page_break(doc)
